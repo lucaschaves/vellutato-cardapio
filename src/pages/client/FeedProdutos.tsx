@@ -20,6 +20,10 @@ import { useEffect, useState } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { version } from "../../../package.json";
+import {
+  BannerBlackFriday,
+  FaixaBlackFriday,
+} from "../../components/BannerBlackFriday";
 import { CarrinhoLateral } from "../../components/CarrinhoLateral";
 import { InatividadeToten } from "../../components/InatividadeToten";
 import { LogoMarca } from "../../components/LogoMarca";
@@ -548,6 +552,7 @@ export function FeedProdutos() {
           : "bg-gray-100 dark:bg-[#121212] text-gray-950 dark:text-gray-100 pb-32"
       }`}
     >
+      <BannerBlackFriday />
       {/* Header Fixo */}
       <header
         className={`sticky top-0 z-30 border-b shadow-sm pb-4 pt-4 transition-colors duration-300 ${
@@ -764,6 +769,8 @@ export function FeedProdutos() {
           cardápio, mas não é possível enviar pedidos agora.
         </div>
       )}
+
+      <FaixaBlackFriday />
 
       {/* Grid de Produtos */}
       <main className="max-w-6xl mx-auto mt-6 px-5">

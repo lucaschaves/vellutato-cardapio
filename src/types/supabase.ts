@@ -174,6 +174,7 @@ export type Database = {
           nome: string
           ordem: number
           slug: string
+          black_friday: boolean
         }
         Insert: {
           criado_em?: string
@@ -182,6 +183,7 @@ export type Database = {
           nome: string
           ordem?: number
           slug: string
+          black_friday?: boolean
         }
         Update: {
           criado_em?: string
@@ -190,6 +192,7 @@ export type Database = {
           nome?: string
           ordem?: number
           slug?: string
+          black_friday?: boolean
         }
         Relationships: []
       }
@@ -1286,6 +1289,8 @@ export type Database = {
           pausado_ate: string | null
           tempo_preparo_min: number
           atraso_primeiro_agendamento_min: number
+          black_friday_inicio: string | null
+          black_friday_fim: string | null
         }
         Insert: {
           atualizado_em?: string
@@ -1306,6 +1311,8 @@ export type Database = {
           pausado_ate?: string | null
           tempo_preparo_min?: number
           atraso_primeiro_agendamento_min?: number
+          black_friday_inicio?: string | null
+          black_friday_fim?: string | null
         }
         Update: {
           atualizado_em?: string
@@ -1326,6 +1333,8 @@ export type Database = {
           pausado_ate?: string | null
           tempo_preparo_min?: number
           atraso_primeiro_agendamento_min?: number
+          black_friday_inicio?: string | null
+          black_friday_fim?: string | null
         }
         Relationships: [
           {

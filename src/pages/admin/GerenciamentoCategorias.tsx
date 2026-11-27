@@ -14,12 +14,14 @@ import { ModalConfirmacao } from "../../components/ModalConfirmacao";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
+import { Switch } from "../../components/ui/switch";
 import {
   Tabs,
   TabsContent,
   TabsList,
   TabsTrigger,
 } from "../../components/ui/tabs";
+import { categoriaBlackFriday } from "../../lib/blackFriday";
 import { gerarSlug } from "../../lib/slug";
 import { supabase } from "../../lib/supabase";
 
@@ -30,6 +32,7 @@ interface Categoria {
   ordem: number;
   icone: string | null;
   criado_em: string;
+  black_friday: boolean;
 }
 
 interface ProdutoCategoria {
@@ -52,6 +55,7 @@ export function GerenciamentoCategorias() {
   const [slug, setSlug] = useState("");
   const [ordem, setOrdem] = useState("");
   const [icone, setIcone] = useState("");
+  const [blackFriday, setBlackFriday] = useState(false);
   const [editandoId, setEditandoId] = useState<string | null>(null);
 
   const [produtosCategoria, setProdutosCategoria] = useState<
@@ -176,6 +180,7 @@ export function GerenciamentoCategorias() {
     setSlug("");
     setOrdem("");
     setIcone("");
+    setBlackFriday(false);
     setEditandoId(null);
   };
 
@@ -185,6 +190,7 @@ export function GerenciamentoCategorias() {
     setSlug(categoria.slug);
     setOrdem(String(categoria.ordem));
     setIcone(categoria.icone || "");
+    setBlackFriday(Boolean(categoria.black_friday));
   };
 
   const handleNomeChange = (valor: string) => {
@@ -217,6 +223,9 @@ export function GerenciamentoCategorias() {
         slug: slugLimpo,
         ordem: ordemNum,
         icone: icone.trim() || null,
+        black_friday: categoriaBlackFriday(nomeLimpo, slugLimpo)
+          ? blackFriday
+          : false,
       };
 
       if (editandoId) {
@@ -340,6 +349,29 @@ export function GerenciamentoCategorias() {
           />
           <p className="text-[11px] text-gray-500">
             Opcional — emoji exibido junto ao nome.
+          </p>
+        </div>
+        <div className="space-y-1.5 md:col-span-2">
+          {categoriaBlackFriday(nome, slug) ? (
+            <div className="flex items-center gap-3">
+              <Switch
+                id="categoria-black-friday"
+                checked={blackFriday}
+                onCheckedChange={setBlackFriday}
+              />
+              <Label htmlFor="categoria-black-friday">
+                Entra na Black Friday
+              </Label>
+            </div>
+          ) : (
+            <p className="text-sm font-medium text-gray-700 dark:text-gray-200">
+              Esta categoria não entra na Black Friday.
+            </p>
+          )}
+          <p className="text-[11px] text-gray-500">
+            Só Cookies, Cookie Salgado e Brownies entram no cálculo, em uma
+            unidade do mais barato. Bebida ou combo no carrinho não tira o
+            desconto.
           </p>
         </div>
       </div>

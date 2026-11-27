@@ -1,9 +1,11 @@
 import { ArrowLeft, ClipboardList, MessageCircle, PartyPopper, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { BannerBlackFriday } from "../../components/BannerBlackFriday";
 import { DeliverySacolaBar } from "../../components/DeliverySacolaBar";
 import { LogoMarca } from "../../components/LogoMarca";
 import { ChatClienteProvider, useChatCliente } from "../../context/ChatClienteContext";
+import { useBlackFriday } from "../../hooks/useBlackFriday";
 import { usePedidosDeliveryAtivosCount } from "../../hooks/usePedidosDeliveryAtivosCount";
 import { supabase } from "../../lib/supabase";
 import { urlDelivery } from "../../lib/urlDelivery";
@@ -147,6 +149,7 @@ function DeliveryLayoutInner() {
   const navigate = useNavigate();
   const location = useLocation();
   const qtd = useCartStore((s) => s.obterQuantidadeTotal());
+  const blackFriday = useBlackFriday();
   const pedidosAtivos = usePedidosDeliveryAtivosCount();
   const naHome = location.pathname === "/";
   const esconderSacola =
@@ -251,7 +254,10 @@ function DeliveryLayoutInner() {
       </main>
 
       {!esconderSacola && <DeliverySacolaBar />}
-      {naHome && <AvisoEventos />}
+      {naHome && blackFriday.pronto && !blackFriday.vigente && (
+        <AvisoEventos />
+      )}
+      {naHome && <BannerBlackFriday />}
     </div>
   );
 }

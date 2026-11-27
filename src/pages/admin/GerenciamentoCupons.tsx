@@ -1,6 +1,7 @@
 import { Loader2, Pencil, PlusCircle, Search, Ticket, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { PainelBlackFriday } from "../../components/admin/PainelBlackFriday";
 import { AdminPageShell } from "../../components/AdminPageShell";
 import { ModalConfirmacao } from "../../components/ModalConfirmacao";
 import { Button } from "../../components/ui/button";
@@ -312,6 +313,7 @@ export function GerenciamentoCupons() {
       }
       contentClassName="space-y-6"
     >
+      <PainelBlackFriday />
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-surface-dark p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">

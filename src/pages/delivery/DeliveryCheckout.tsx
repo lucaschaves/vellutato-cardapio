@@ -12,7 +12,12 @@ import {
   rotuloCupomResumo,
   type CupomCliente,
 } from "../../lib/clientes";
+import {
+  calcularDescontoBlackFridayAtual,
+  escolherMaiorDesconto,
+} from "../../lib/blackFriday";
 import { anexarCuponsPedido, revalidarCuponsAplicados, validarCupom } from "../../lib/cupons";
+import { useBlackFriday } from "../../hooks/useBlackFriday";
 import {
   buscarCep,
   buscarClienteDeliveryPorCelular,
@@ -122,7 +127,6 @@ export function DeliveryCheckout() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { cliente, usuario, carregando: authLoading } = useDeliveryCliente();
   const itens = useCartStore((s) => s.itens);
-  const cupomAplicado = useCartStore((s) => s.cupomAplicado);
   const cuponsAplicados = useCartStore((s) => s.cuponsAplicados);
   const aplicarCupom = useCartStore((s) => s.aplicarCupom);
   const removerCupom = useCartStore((s) => s.removerCupom);
@@ -234,7 +238,18 @@ export function DeliveryCheckout() {
   const freteTrackRef = useRef<string>("");
 
   const subtotal = obterSubtotal();
-  const desconto = obterDescontoCupom();
+  const descontoCupom = obterDescontoCupom();
+  const blackFriday = useBlackFriday();
+  const infoBlackFriday = blackFriday.calcular(itens);
+  const escolhaDesconto = escolherMaiorDesconto(
+    infoBlackFriday.valor,
+    descontoCupom,
+  );
+  const desconto = escolhaDesconto.valor;
+  const rotuloDesconto =
+    escolhaDesconto.origem === "black_friday"
+      ? "Black Friday (50% no mais barato)"
+      : "Desconto (produtos)";
 
   useRevalidarCupomCarrinho(guestTelefone, guestNome, true);
   const idsNoCarrinho = useMemo(
@@ -1263,7 +1278,7 @@ export function DeliveryCheckout() {
     const statusPagamento =
       modalidade === "retirada" && pagarNaLoja ? "na_loja" : "aguardando";
 
-    let descontoFinal = desconto;
+    let descontoCupomFinal = descontoCupom;
     if (cuponsAplicados.length > 0) {
       const rev = await revalidarCuponsAplicados(
         cuponsAplicados,
@@ -1290,8 +1305,19 @@ export function DeliveryCheckout() {
           return;
         }
       }
-      descontoFinal = useCartStore.getState().obterDescontoCupom();
+      descontoCupomFinal = useCartStore.getState().obterDescontoCupom();
     }
+
+    const bfAtual = await calcularDescontoBlackFridayAtual(itensResolvidos);
+    const escolhaFinal = escolherMaiorDesconto(
+      bfAtual.valor,
+      descontoCupomFinal,
+    );
+    const descontoFinal = escolhaFinal.valor;
+    const cuponsPedido =
+      escolhaFinal.origem === "cupom"
+        ? useCartStore.getState().cuponsAplicados
+        : [];
 
     const totalFinal =
       Math.max(0, subtotal - descontoFinal) + taxaEntregaFinal;
@@ -1342,7 +1368,7 @@ export function DeliveryCheckout() {
         cliente_nome: clienteNome,
         cliente_celular: clienteCelular,
         cliente_id: clienteId,
-        cupom_id: cuponsAplicados[0]?.id || cupomAplicado?.id || null,
+        cupom_id: cuponsPedido[0]?.id || null,
         desconto: descontoFinal,
         identificador: modalidade === "entrega" ? "DELIVERY" : "RETIRADA",
         total: totalFinal,
@@ -1392,7 +1418,9 @@ export function DeliveryCheckout() {
         agendado_para: agendadoPara,
       });
 
-      await anexarCuponsPedido(resultado.pedido_id, cuponsAplicados);
+      if (cuponsPedido.length > 0) {
+        await anexarCuponsPedido(resultado.pedido_id, cuponsPedido);
+      }
 
       lembrarClienteAnalytics(clienteId);
       track("order_created", {
@@ -1854,7 +1882,8 @@ export function DeliveryCheckout() {
             )}
             <p className="text-[11px] text-zinc-400">
               Por padrão vale 1 cupom por pedido. Só combina se o cupom for
-              marcado como acumulativo.
+              marcado como acumulativo. Com a Black Friday, fica o maior
+              desconto — os dois não somam.
             </p>
           </section>
 
@@ -1865,7 +1894,7 @@ export function DeliveryCheckout() {
             </div>
             {desconto > 0 && (
               <div className="flex justify-between text-emerald-700">
-                <span>Desconto (produtos)</span>
+                <span>{rotuloDesconto}</span>
                 <span>- R$ {desconto.toFixed(2).replace(".", ",")}</span>
               </div>
             )}
@@ -2339,7 +2368,7 @@ export function DeliveryCheckout() {
             </div>
             {desconto > 0 && (
               <div className="flex justify-between text-emerald-700">
-                <span>Desconto (produtos)</span>
+                <span>{rotuloDesconto}</span>
                 <span>- R$ {desconto.toFixed(2).replace(".", ",")}</span>
               </div>
             )}

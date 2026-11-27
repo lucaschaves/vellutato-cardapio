@@ -2,6 +2,7 @@ import { Bike, Clock, MapPin, Search, Sparkles, Tag } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { FaixaBlackFriday } from "../../components/BannerBlackFriday";
 import { TagMedidaProduto } from "../../components/TagMedidaProduto";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -557,6 +558,8 @@ export function DeliveryHome() {
           pedido e agendar um horário de hoje no checkout.
         </div>
       )}
+
+      <FaixaBlackFriday className="rounded-2xl" />
 
       <section className="rounded-2xl bg-white border border-zinc-200 p-3 space-y-2">
         {!temEnderecoCompleto ? (

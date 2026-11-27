@@ -11,6 +11,8 @@ import {
   calcularPrecoComDescontoVendaCruzada,
   type OfertaVendaCruzada,
 } from "../lib/vendasCruzadas";
+import { escolherMaiorDesconto } from "../lib/blackFriday";
+import { useBlackFriday } from "../hooks/useBlackFriday";
 import { useCartStore } from "../store/useCartStore";
 import { cn } from "../lib/utils";
 
@@ -19,6 +21,13 @@ export function DeliverySacolaBar({ className }: { className?: string }) {
   const itens = useCartStore((s) => s.itens);
   const qtd = useCartStore((s) => s.obterQuantidadeTotal());
   const subtotal = useCartStore((s) => s.obterSubtotal());
+  const descontoCupom = useCartStore((s) => s.obterDescontoCupom());
+  const blackFriday = useBlackFriday();
+  const descontoPedido = escolherMaiorDesconto(
+    blackFriday.calcular(itens).valor,
+    descontoCupom,
+  ).valor;
+  const totalItens = Math.max(0, subtotal - descontoPedido);
   const adicionarItem = useCartStore((s) => s.adicionarItem);
   const [pedidoMinimo, setPedidoMinimo] = useState(0);
   const [ofertas, setOfertas] = useState<OfertaVendaCruzada[]>([]);
@@ -189,7 +198,7 @@ export function DeliverySacolaBar({ className }: { className?: string }) {
                 {qtd}
               </span>
               <span className="text-sm">
-                R$ {subtotal.toFixed(2).replace(".", ",")}
+                R$ {totalItens.toFixed(2).replace(".", ",")}
               </span>
             </span>
           </span>

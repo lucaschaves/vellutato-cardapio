@@ -14,6 +14,11 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import { maxAdicionaisProduto } from "../../lib/adicionaisProduto";
+import {
+  calcularDescontoBlackFridayAtual,
+  escolherMaiorDesconto,
+} from "../../lib/blackFriday";
+import { useBlackFriday } from "../../hooks/useBlackFriday";
 import { upsertCliente } from "../../lib/clientes";
 import {
   buscarEstruturaCombo,
@@ -130,6 +135,7 @@ function modoCanal(canal: CanalAdmin): ModoConsumoItem {
 
 export function AdminNovoPedido() {
   const navigate = useNavigate();
+  const blackFriday = useBlackFriday();
   const [canal, setCanal] = useState<CanalAdmin>("entrega");
   const [telefone, setTelefone] = useState("");
   const [nome, setNome] = useState("");
@@ -337,8 +343,12 @@ export function AdminNovoPedido() {
     };
   }, [canal, config, enderecoAtivo, subtotal]);
 
+  const descontoBf = escolherMaiorDesconto(
+    blackFriday.calcular(itens).valor,
+    0,
+  ).valor;
   const total =
-    canal === "entrega" ? Math.max(0, subtotal) + taxaFrete : Math.max(0, subtotal);
+    (canal === "entrega" ? Math.max(0, subtotal - descontoBf) + taxaFrete : Math.max(0, subtotal - descontoBf));
 
   const buscarCliente = async () => {
     const erro = mensagemTelefoneInvalido(telefone);
@@ -657,7 +667,10 @@ export function AdminNovoPedido() {
       setBairroFreteNome(avaliacao.bairro_nome);
     }
 
-    const totalFinal = Math.max(0, subtotal) + taxaEntregaFinal;
+    const bfAtual = await calcularDescontoBlackFridayAtual(itens);
+    const descontoPedido = bfAtual.valor;
+    const totalItens = Math.max(0, subtotal - descontoPedido);
+    const totalFinal = totalItens + taxaEntregaFinal;
 
     setEnviando(true);
     try {
@@ -679,7 +692,7 @@ export function AdminNovoPedido() {
           cliente_celular: celular,
           cliente_id: idCliente,
           cupom_id: null,
-          desconto: 0,
+          desconto: descontoPedido,
           identificador: canal === "entrega" ? "DELIVERY" : "RETIRADA",
           total: totalFinal,
           valor_total: totalFinal,
@@ -719,10 +732,10 @@ export function AdminNovoPedido() {
         cliente_celular: celular,
         cliente_id: idCliente,
         cupom_id: null,
-        desconto: 0,
+        desconto: descontoPedido,
         origem,
         identificador,
-        total: subtotal,
+        total: totalItens,
         valor_total: subtotal,
         itens: mapearItens().map((i) => ({
           ...i,
@@ -1200,6 +1213,12 @@ export function AdminNovoPedido() {
               <span>Subtotal</span>
               <span>R$ {subtotal.toFixed(2).replace(".", ",")}</span>
             </div>
+            {descontoBf > 0 && (
+              <div className="flex justify-between text-emerald-700">
+                <span>Black Friday (50% no mais barato)</span>
+                <span>- R$ {descontoBf.toFixed(2).replace(".", ",")}</span>
+              </div>
+            )}
             {canal === "entrega" && (
               <div className="flex justify-between">
                 <span>Frete</span>

@@ -26,7 +26,12 @@ import {
   upsertCliente,
   type CupomCliente,
 } from "../lib/clientes";
+import {
+  calcularDescontoBlackFridayAtual,
+  escolherMaiorDesconto,
+} from "../lib/blackFriday";
 import { anexarCuponsPedido, validarCupom } from "../lib/cupons";
+import { useBlackFriday } from "../hooks/useBlackFriday";
 import { criarPedidoCompleto } from "../lib/pedidos";
 import { mensagemToastCliente } from "../lib/errosCliente";
 import {
@@ -90,15 +95,14 @@ export function CarrinhoLateral({
     alterarQuantidade,
     obterSubtotal,
     obterDescontoCupom,
-    obterTotal,
     limparCarrinho,
-    cupomAplicado,
     cuponsAplicados,
     aplicarCupom,
     removerCupom,
   } = useCartStore();
 
   const layoutSplitMedia = useLayoutCarrinhoSplit();
+  const blackFriday = useBlackFriday();
   const [layoutSplit, setLayoutSplit] = useState(layoutSplitMedia);
   const navigate = useNavigate();
   const tipoConsumo = lerTipoConsumo();
@@ -371,7 +375,13 @@ export function CarrinhoLateral({
 
   const subtotal = obterSubtotal();
   const descontoCupom = obterDescontoCupom();
-  const totalFinal = obterTotal();
+  const infoBlackFriday = blackFriday.calcular(itens);
+  const escolhaDesconto = escolherMaiorDesconto(
+    infoBlackFriday.valor,
+    descontoCupom,
+  );
+  const descontoPedido = escolhaDesconto.valor;
+  const totalFinal = Math.max(0, subtotal - descontoPedido);
 
   const totalOriginal = itens.reduce((acc, item) => {
     const precoCheio = item.originalPrice || item.precoBase;
@@ -540,8 +550,15 @@ export function CarrinhoLateral({
       }
 
       const subtotalPedido = obterSubtotal();
-      const desconto = obterDescontoCupom();
-      const totalPedido = obterTotal();
+      const bfAtual = await calcularDescontoBlackFridayAtual(itensResolvidos);
+      const escolhaFinal = escolherMaiorDesconto(
+        bfAtual.valor,
+        obterDescontoCupom(),
+      );
+      const desconto = escolhaFinal.valor;
+      const totalPedido = Math.max(0, subtotalPedido - desconto);
+      const cuponsPedido =
+        escolhaFinal.origem === "cupom" ? cuponsAplicados : [];
       const { origem, identificador } = montarOrigemIdentificadorPedido({
         mesa,
         modo: modoSessao,
@@ -553,7 +570,7 @@ export function CarrinhoLateral({
         cliente_nome: nomeCliente.trim(),
         cliente_celular: celularSalvo,
         cliente_id: clienteId,
-        cupom_id: cupomAplicado?.id || null,
+        cupom_id: cuponsPedido[0]?.id || null,
         desconto,
         origem,
         identificador,
@@ -581,7 +598,9 @@ export function CarrinhoLateral({
         })),
       });
 
-      await anexarCuponsPedido(pedido.pedido_id, cuponsAplicados);
+      if (cuponsPedido.length > 0) {
+        await anexarCuponsPedido(pedido.pedido_id, cuponsPedido);
+      }
 
       lembrarClienteAnalytics(clienteId);
       track("order_created", {
@@ -641,16 +660,27 @@ export function CarrinhoLateral({
         </>
       )}
 
-      {descontoCupom > 0 && cuponsAplicados.length > 0 && (
+      {descontoPedido > 0 && (
         <div className="flex justify-between text-green-600 font-bold text-sm">
           <span>
-            Cupom
-            {cuponsAplicados.length > 1
-              ? ` (${cuponsAplicados.map((c) => c.codigo).join(" + ")})`
-              : ` ${cuponsAplicados[0].codigo}`}
+            {escolhaDesconto.origem === "black_friday"
+              ? "Black Friday (50% no mais barato)"
+              : cuponsAplicados.length > 1
+                ? `Cupom (${cuponsAplicados.map((c) => c.codigo).join(" + ")})`
+                : `Cupom ${cuponsAplicados[0]?.codigo ?? ""}`}
           </span>
-          <span>- R$ {descontoCupom.toFixed(2)}</span>
+          <span>- R$ {descontoPedido.toFixed(2)}</span>
         </div>
+      )}
+      {escolhaDesconto.origem === "black_friday" && descontoCupom > 0 && (
+        <p className="text-[11px] text-zinc-500">
+          O cupom ficou de fora: a Black Friday é maior e os dois não somam.
+        </p>
+      )}
+      {escolhaDesconto.origem === "cupom" && infoBlackFriday.valor > 0 && (
+        <p className="text-[11px] text-zinc-500">
+          A Black Friday ficou de fora: o cupom é maior e os dois não somam.
+        </p>
       )}
 
       <div className="flex justify-between items-end border-t border-gray-200 dark:border-[#2a2c30] pt-3">
