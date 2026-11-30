@@ -1,0 +1,3 @@
+# o rodar.sh roda no bash e compara linhas dos testes: precisam de fim de linha LF
+*.sh text eol=lf
+*.sql text eol=lf
