@@ -1,4 +1,5 @@
 import { supabase } from "./supabase";
+import { normalizarTelefoneParaSalvar } from "./telefone";
 
 export interface CupomValidado {
   id: string;
@@ -32,17 +33,24 @@ interface RespostaValidarCupom {
 export async function validarCupom(
   codigo: string,
   subtotalItens: number,
-  clienteId?: string | null,
+  /** O banco localiza o cliente pelo celular; o site não conhece o id do cadastro. */
+  celular?: string | null,
 ): Promise<{ ok: true; cupom: CupomValidado } | { ok: false; erro: string }> {
   const codigoLimpo = codigo.trim().toUpperCase();
   if (!codigoLimpo) {
     return { ok: false, erro: "Informe um código de cupom." };
   }
+  const digitos = celular ? normalizarTelefoneParaSalvar(celular) : "";
 
-  const { data, error } = await supabase.rpc("validar_cupom", {
+  // função ainda fora de types/supabase.ts
+  const rpc = supabase.rpc.bind(supabase) as unknown as (
+    f: string,
+    a: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { message: string } | null }>;
+  const { data, error } = await rpc("validar_cupom_publico", {
     p_codigo: codigoLimpo,
     p_subtotal: subtotalItens,
-    p_cliente_id: clienteId || null,
+    p_celular: digitos.length >= 10 ? digitos : null,
   });
 
   if (error) throw new Error(error.message);
@@ -95,30 +103,11 @@ export function tentarMontarCuponsAplicados(
   return { ok: true, modo: "substituido", cupons: [novo] };
 }
 
-export async function anexarCuponsPedido(
-  pedidoId: string,
-  cupons: CupomValidado[],
-): Promise<void> {
-  if (!pedidoId || cupons.length === 0) return;
-
-  const { error } = await supabase.rpc("anexar_cupons_pedido", {
-    p_pedido_id: pedidoId,
-    p_cupons: cupons.map((c) => ({
-      cupom_id: c.id,
-      desconto: c.desconto,
-    })),
-  });
-
-  if (error) {
-    console.error("[CUPOM] anexar_cupons_pedido", error.message);
-  }
-}
-
 /** Revalida cupons do carrinho contra o subtotal atual (somente itens, sem frete). */
 export async function revalidarCuponsAplicados(
   cupons: CupomValidado[],
   subtotalItens: number,
-  clienteId?: string | null,
+  celular?: string | null,
 ): Promise<
   | { ok: true; cupons: CupomValidado[] }
   | { ok: false; erro: string; codigo?: string }
@@ -126,7 +115,7 @@ export async function revalidarCuponsAplicados(
   const atualizados: CupomValidado[] = [];
 
   for (const cupom of cupons) {
-    const resultado = await validarCupom(cupom.codigo, subtotalItens, clienteId);
+    const resultado = await validarCupom(cupom.codigo, subtotalItens, celular);
     if (!resultado.ok) {
       return { ok: false, erro: resultado.erro, codigo: cupom.codigo };
     }

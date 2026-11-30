@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ChatThread } from "../../components/chat/ChatThread";
-import { IdentificarTelefoneDelivery } from "../../components/IdentificarTelefoneDelivery";
 import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { useChatCliente } from "../../context/ChatClienteContext";
 import { useClienteDeliverySessao } from "../../hooks/useClienteDeliverySessao";
@@ -15,8 +14,7 @@ import {
 import { supabase } from "../../lib/supabase";
 
 export function DeliveryChat() {
-  const { cliente, carregando, precisaIdentificar, identificarPorTelefone } =
-    useClienteDeliverySessao();
+  const { cliente, carregando } = useClienteDeliverySessao();
   const { marcarLida } = useChatCliente();
   const [params] = useSearchParams();
   const pedidoId = params.get("pedido");
@@ -79,15 +77,11 @@ export function DeliveryChat() {
     );
   }
 
-  if (precisaIdentificar) {
+  if (!cliente) {
     return (
-      <IdentificarTelefoneDelivery
-        titulo="Chat"
-        descricao="Informe seu celular com DDD (11 dígitos) para conversar conosco."
-        onIdentificar={(tel) =>
-          identificarPorTelefone(tel, { criarSeAusente: true })
-        }
-      />
+      <p className="py-16 text-center text-sm text-zinc-500">
+        O chat fica disponível depois de um pedido.
+      </p>
     );
   }
 

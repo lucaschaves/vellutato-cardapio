@@ -15,20 +15,16 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { useDeliveryCliente } from "../../hooks/useDeliveryCliente";
 import {
+  atualizarMeuCadastro,
   buscarCep,
-  buscarClienteDeliveryPorCelular,
   excluirEndereco,
   formatarCep,
-  formatarCpf,
-  garantirClienteCheckout,
   geocodificarEndereco,
   listarEnderecos,
   salvarEndereco,
-  type ClienteDelivery,
   type EnderecoCliente,
 } from "../../lib/deliveryCliente";
 import { buscarDeliveryConfig } from "../../lib/deliveryConfig";
-import { mensagemNomeIncompleto } from "../../lib/nomePessoa";
 import {
   buscarSaldoPontos,
   listarExtratoPontos,
@@ -38,17 +34,9 @@ import {
   buscarCuponsDoCliente,
   type CupomCliente,
 } from "../../lib/clientes";
-import {
-  lerGuestDeliveryLocal,
-  salvarEnderecoDeliveryLocal,
-  salvarGuestDeliveryLocal,
-} from "../../lib/deliveryGuestStorage";
-import { salvarRascunhoEndereco } from "./DeliveryEndereco";
-import {
-  formatarTelefoneBr,
-  mensagemTelefoneInvalido,
-  telefoneCelularValido,
-} from "../../lib/telefone";
+import { apagarDadosDeliveryLocal } from "../../lib/deliveryGuestStorage";
+import { formatarTelefoneBr } from "../../lib/telefone";
+import { ContaNoAparelho } from "./ContaNoAparelho";
 import { cn } from "../../lib/utils";
 
 const EXTRATO_INICIAL = 5;
@@ -92,13 +80,9 @@ function Campo({
 }
 
 export function DeliveryConta() {
-  const { cliente: clienteAuth, carregando: authLoading, sair } =
+  const { cliente: clienteAuth, carregando: authLoading, sair, recarregar } =
     useDeliveryCliente();
-
-  const [clienteLocal, setClienteLocal] = useState<ClienteDelivery | null>(
-    null,
-  );
-  const cliente = clienteAuth || clienteLocal;
+  const cliente = clienteAuth;
 
   const [aba, setAba] = useState<AbaConta>("dados");
   const [enderecos, setEnderecos] = useState<EnderecoCliente[]>([]);
@@ -127,43 +111,12 @@ export function DeliveryConta() {
   const [nome, setNome] = useState("");
   const [celular, setCelular] = useState("");
   const [email, setEmail] = useState("");
-  const [cpf, setCpf] = useState("");
-
-  const [loginTel, setLoginTel] = useState(
-    () => lerGuestDeliveryLocal()?.telefone ?? "",
-  );
-  const [loginNome, setLoginNome] = useState("");
-  const [loginEmail, setLoginEmail] = useState("");
-  const [precisaCadastro, setPrecisaCadastro] = useState(false);
-  const [buscando, setBuscando] = useState(false);
-  const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
-    if (clienteAuth) {
-      setClienteLocal(null);
-      return;
-    }
-    const g = lerGuestDeliveryLocal();
-    if (!g?.clienteId || !g.telefone) return;
-    void buscarClienteDeliveryPorCelular(g.telefone)
-      .then((c) => {
-        if (c) setClienteLocal(c);
-      })
-      .catch(() => undefined);
-  }, [clienteAuth]);
-
-  useEffect(() => {
-    if (!cliente) {
-      const g = lerGuestDeliveryLocal();
-      if (g?.nome) setNome(g.nome);
-      if (g?.telefone) setCelular(g.telefone);
-      if (g?.email) setEmail(g.email);
-      return;
-    }
+    if (!cliente) return;
     setNome(cliente.nome || "");
     setCelular(cliente.celular ? formatarTelefoneBr(cliente.celular) : "");
     setEmail(cliente.email || "");
-    setCpf(cliente.cpf ? formatarCpf(cliente.cpf) : "");
   }, [cliente]);
 
   useEffect(() => {
@@ -220,115 +173,11 @@ export function DeliveryConta() {
     }
   };
 
-  const entrarComTelefone = async () => {
-    const erroTel = mensagemTelefoneInvalido(loginTel);
-    if (erroTel) {
-      toast.warning(erroTel);
-      return;
-    }
-    try {
-      setBuscando(true);
-      const existente = await buscarClienteDeliveryPorCelular(loginTel);
-      if (existente) {
-        setClienteLocal(existente);
-        setPrecisaCadastro(false);
-        salvarGuestDeliveryLocal({
-          nome: existente.nome,
-          telefone: loginTel,
-          email: existente.email,
-          clienteId: existente.id,
-        });
-        try {
-          const lista = await listarEnderecos(existente.id);
-          const padrao = lista.find((e) => e.padrao) || lista[0];
-          if (padrao) {
-            salvarEnderecoDeliveryLocal({
-              cep: padrao.cep,
-              rua: padrao.rua,
-              numero: padrao.numero,
-              bairro: padrao.bairro,
-              cidade: padrao.cidade,
-              uf: padrao.uf,
-              complemento: padrao.complemento || "",
-              referencia: padrao.referencia || "",
-              latitude: padrao.latitude,
-              longitude: padrao.longitude,
-            });
-            salvarRascunhoEndereco({
-              cep: padrao.cep,
-              rua: padrao.rua,
-              numero: padrao.numero,
-              bairro: padrao.bairro,
-              cidade: padrao.cidade,
-              uf: padrao.uf,
-              complemento: padrao.complemento || undefined,
-              referencia: padrao.referencia || undefined,
-              latitude: padrao.latitude,
-              longitude: padrao.longitude,
-            });
-          }
-        } catch {
-          /* opcional */
-        }
-        toast.success(`Olá, ${existente.nome}!`);
-        return;
-      }
-      setPrecisaCadastro(true);
-      toast.message("Não encontramos cadastro. Informe nome e e-mail.");
-    } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Falha ao buscar");
-    } finally {
-      setBuscando(false);
-    }
-  };
-
-  const criarCadastroConta = async () => {
-    const erroNome = mensagemNomeIncompleto(loginNome);
-    if (erroNome) {
-      toast.error(erroNome);
-      return;
-    }
-    if (
-      !(loginEmail.trim().includes("@") && loginEmail.trim().includes("."))
-    ) {
-      toast.error("Informe um e-mail válido.");
-      return;
-    }
-    try {
-      setSalvando(true);
-      const criado = await garantirClienteCheckout({
-        nome: loginNome,
-        celular: loginTel,
-        email: loginEmail.trim(),
-      });
-      setClienteLocal(criado);
-      setPrecisaCadastro(false);
-      salvarGuestDeliveryLocal({
-        nome: criado.nome,
-        telefone: loginTel,
-        email: criado.email,
-        clienteId: criado.id,
-      });
-      toast.success("Cadastro pronto!");
-    } catch (e: unknown) {
-      toast.error(e instanceof Error ? e.message : "Erro ao cadastrar");
-    } finally {
-      setSalvando(false);
-    }
-  };
-
   const sairConta = async () => {
-    setClienteLocal(null);
-    setPrecisaCadastro(false);
     setMostrarFormEnd(false);
     setEditandoEnderecoId(null);
     setFormEnd(FORM_END_VAZIO);
-    salvarGuestDeliveryLocal({
-      nome: "",
-      telefone: "",
-      email: null,
-      clienteId: null,
-    });
+    apagarDadosDeliveryLocal();
     try {
       await sair();
     } catch {
@@ -417,20 +266,11 @@ export function DeliveryConta() {
   };
 
   const salvarDados = async () => {
+    if (!cliente) return;
     try {
       setSalvandoDados(true);
-      const atualizado = await garantirClienteCheckout({
-        nome,
-        celular,
-        email: email.trim() || null,
-      });
-      setClienteLocal(atualizado);
-      salvarGuestDeliveryLocal({
-        nome,
-        telefone: celular,
-        email: email.trim() || null,
-        clienteId: atualizado.id,
-      });
+      await atualizarMeuCadastro(cliente.id, { nome, email });
+      await recarregar();
       toast.success("Dados atualizados");
     } catch (e: unknown) {
       toast.error(e instanceof Error ? e.message : "Erro");
@@ -448,86 +288,7 @@ export function DeliveryConta() {
   }
 
   if (!cliente) {
-    return (
-      <div className="max-w-md mx-auto space-y-5 py-6">
-        <div className="space-y-1">
-          <h1 className="text-xl font-bold tracking-tight text-zinc-900">
-            Minha conta
-          </h1>
-          <p className="text-sm text-zinc-500">
-            Informe seu telefone para ver endereços e pontos.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3 shadow-sm">
-          <Campo label="Telefone / WhatsApp" htmlFor="conta-tel">
-            <Input
-              id="conta-tel"
-              placeholder="(00) 00000-0000"
-              value={loginTel}
-              inputMode="tel"
-              autoComplete="tel"
-              maxLength={15}
-              onChange={(e) => {
-                setLoginTel(formatarTelefoneBr(e.target.value));
-                setPrecisaCadastro(false);
-              }}
-            />
-          </Campo>
-          <p className="text-[11px] text-zinc-400 -mt-1">
-            11 dígitos: DDD + 9 + número
-          </p>
-          {loginTel.replace(/\D/g, "").length > 0 &&
-            !telefoneCelularValido(loginTel) && (
-              <p className="text-xs font-semibold text-cookie-primary">
-                {mensagemTelefoneInvalido(loginTel)}
-              </p>
-            )}
-
-          {precisaCadastro && (
-            <>
-              <Campo label="Nome completo" htmlFor="conta-nome-novo">
-                <Input
-                  id="conta-nome-novo"
-                  placeholder="Nome e sobrenome"
-                  value={loginNome}
-                  autoComplete="name"
-                  onChange={(e) => setLoginNome(e.target.value)}
-                />
-              </Campo>
-              <Campo label="E-mail" htmlFor="conta-email-novo">
-                <Input
-                  id="conta-email-novo"
-                  placeholder="seu@email.com"
-                  type="email"
-                  value={loginEmail}
-                  autoComplete="email"
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                />
-              </Campo>
-            </>
-          )}
-
-          {!precisaCadastro ? (
-            <Button
-              className="w-full h-11 bg-cookie-primary hover:bg-cookie-primary-hover"
-              disabled={buscando}
-              onClick={() => void entrarComTelefone()}
-            >
-              {buscando ? "Buscando…" : "Continuar"}
-            </Button>
-          ) : (
-            <Button
-              className="w-full h-11 bg-cookie-primary hover:bg-cookie-primary-hover"
-              disabled={salvando}
-              onClick={() => void criarCadastroConta()}
-            >
-              {salvando ? "Salvando…" : "Criar cadastro"}
-            </Button>
-          )}
-        </div>
-      </div>
-    );
+    return <ContaNoAparelho />;
   }
 
   const primeiroNome = cliente.nome.trim().split(/\s+/)[0] || "Cliente";
@@ -608,9 +369,8 @@ export function DeliveryConta() {
             <Input
               id="conta-celular"
               value={celular}
-              inputMode="tel"
-              autoComplete="tel"
-              onChange={(e) => setCelular(formatarTelefoneBr(e.target.value))}
+              disabled
+              title="Para trocar o telefone, fale com a loja."
             />
           </Campo>
           <Campo label="E-mail" htmlFor="conta-email">
@@ -621,16 +381,6 @@ export function DeliveryConta() {
               autoComplete="email"
               onChange={(e) => setEmail(e.target.value)}
               placeholder="seu@email.com"
-            />
-          </Campo>
-          <Campo label="CPF" htmlFor="conta-cpf">
-            <Input
-              id="conta-cpf"
-              value={cpf}
-              inputMode="numeric"
-              autoComplete="off"
-              onChange={(e) => setCpf(formatarCpf(e.target.value))}
-              placeholder="000.000.000-00"
             />
           </Campo>
           <Button

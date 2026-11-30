@@ -7,22 +7,13 @@ import {
   Pencil,
   Phone,
   RefreshCw,
-  Ticket,
   UserCircle,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { InputTelaCheia } from "../../components/InputTelaCheia";
 import { ModalConfirmacao } from "../../components/ModalConfirmacao";
-import {
-  buscarClientePorCelular,
-  buscarCuponsDoCliente,
-  rotuloCupomResumo,
-  upsertCliente,
-  type ClientePerfil,
-  type CupomCliente,
-} from "../../lib/clientes";
 import {
   buscarMeusPedidos,
   STATUS_PEDIDO_CLIENTE,
@@ -57,12 +48,8 @@ export function Perfil() {
   const [editandoNome, setEditandoNome] = useState(false);
   const [nomeEdicao, setNomeEdicao] = useState("");
 
-  const [cliente, setCliente] = useState<ClientePerfil | null>(null);
-  const [cupons, setCupons] = useState<CupomCliente[]>([]);
   const [pedidos, setPedidos] = useState<MeuPedido[]>([]);
   const [carregando, setCarregando] = useState(true);
-  const [salvandoNome, setSalvandoNome] = useState(false);
-  const [identificando, setIdentificando] = useState(false);
   const [confirmarSair, setConfirmarSair] = useState(false);
 
   const celularNormalizado = normalizarTelefoneParaSalvar(celular);
@@ -79,123 +66,57 @@ export function Perfil() {
     });
   }, [pedidos]);
 
-  const carregarTudo = useCallback(async () => {
-    if (!celularValido) {
-      setCliente(null);
-      setCupons([]);
-      setPedidos([]);
-      setCarregando(false);
-      return;
-    }
-
-    try {
-      setCarregando(true);
-      const perfil = await buscarClientePorCelular(celular);
-      setCliente(perfil);
-
-      if (perfil) {
-        setNome(perfil.nome);
-        localStorage.setItem("cliente_nome", perfil.nome);
-        setCupons(await buscarCuponsDoCliente(perfil.id));
-      } else {
-        setCupons([]);
-      }
-    } catch (erro: unknown) {
-      const mensagem = erro instanceof Error ? erro.message : String(erro);
-      console.error("[PERFIL]", mensagem);
-      toast.error("Não foi possível carregar seus dados.");
-    } finally {
-      setCarregando(false);
-    }
-  }, [celular, celularValido]);
-
-  useEffect(() => {
-    void carregarTudo();
-  }, [carregarTudo]);
-
   // pedidos feitos neste aparelho, independentes do celular digitado
   const carregarPedidos = useCallback(async () => {
-    setPedidos(await buscarMeusPedidos());
+    try {
+      setPedidos(await buscarMeusPedidos());
+    } finally {
+      // em caso de erro a lista anterior permanece
+      setCarregando(false);
+    }
   }, []);
 
   useConsultaRepetida(carregarPedidos, 30_000, celularValido);
 
-  const identificar = async () => {
+  /** O nome e o celular ficam só neste aparelho; vão junto no próximo pedido. */
+  const guardar = (novoNome: string) => {
+    setNome(novoNome);
+    localStorage.setItem("cliente_nome", novoNome);
+    salvarCelularLocalStorage(celular);
+  };
+
+  const identificar = () => {
     if (!celularValido) {
       toast.error("Informe um celular válido com DDD.");
       return;
     }
     if (!nome.trim()) {
-      toast.error("Informe seu nome para continuar.");
+      toast.error("Informe o nome.");
       return;
     }
-
-    try {
-      setIdentificando(true);
-      salvarCelularLocalStorage(celular);
-      const id = await upsertCliente(nome, celular);
-      if (!id) throw new Error("Falha ao salvar cadastro.");
-      localStorage.setItem("cliente_nome", nome.trim());
-      toast.success("Cadastro identificado!");
-      await carregarTudo();
-    } catch (erro: unknown) {
-      const mensagem = erro instanceof Error ? erro.message : String(erro);
-      console.error("[PERFIL] identificar", mensagem);
-      toast.error("Não foi possível salvar seu cadastro.");
-    } finally {
-      setIdentificando(false);
-    }
+    guardar(nome.trim());
   };
 
-  const salvarNome = async () => {
+  const salvarNome = () => {
     if (!nomeEdicao.trim()) {
       toast.error("Informe um nome válido.");
       return;
     }
-    if (!celularValido) return;
-
-    try {
-      setSalvandoNome(true);
-      await upsertCliente(nomeEdicao, celular);
-      setNome(nomeEdicao.trim());
-      localStorage.setItem("cliente_nome", nomeEdicao.trim());
-      setEditandoNome(false);
-      toast.success("Nome atualizado!");
-      await carregarTudo();
-    } catch (erro: unknown) {
-      const mensagem = erro instanceof Error ? erro.message : String(erro);
-      console.error("[PERFIL] nome", mensagem);
-      toast.error("Não foi possível atualizar o nome.");
-    } finally {
-      setSalvandoNome(false);
-    }
+    guardar(nomeEdicao.trim());
+    setEditandoNome(false);
+    toast.success("Nome atualizado!");
   };
 
   const sair = () => {
     encerrarSessaoCliente();
     setCelular("");
     setNome("");
-    setCliente(null);
-    setCupons([]);
     setPedidos([]);
     setEditandoNome(false);
     toast.success("Sessão encerrada.");
   };
 
   const voltar = () => navigate(urlCardapio("", location.search));
-
-  const aoMudarCelularLogin = async (valor: string) => {
-    setCelular(valor);
-    if (!telefoneDigitosCompleto(valor)) return;
-    try {
-      const encontrado = await buscarClientePorCelular(valor);
-      if (encontrado) {
-        setNome(encontrado.nome);
-      }
-    } catch {
-      /* opcional */
-    }
-  };
 
   return (
     <motion.div
@@ -219,13 +140,13 @@ export function Perfil() {
             Minha conta
           </h1>
           <p className="text-xs text-gray-600 dark:text-gray-400">
-            Dados, cupons e pedidos
+            Dados e pedidos deste aparelho
           </p>
         </div>
         {celularValido && (
           <button
             type="button"
-            onClick={() => void carregarTudo()}
+            onClick={() => void carregarPedidos()}
             disabled={carregando}
             className="p-2.5 bg-gray-100 dark:bg-[#2a2c30] rounded-full text-gray-700 dark:text-gray-200 active:scale-95 disabled:opacity-50"
             title="Atualizar"
@@ -241,8 +162,8 @@ export function Perfil() {
             <div className="flex items-start gap-2 text-gray-700 dark:text-gray-300">
               <Phone size={18} className="text-[#6b1d2a] shrink-0 mt-0.5" />
               <p className="text-sm font-medium">
-                Informe celular e nome para acessar sua conta, pedidos e
-                cupons.
+                Informe celular e nome para usar nos próximos pedidos. Eles ficam
+                só neste aparelho.
               </p>
             </div>
             <div>
@@ -252,7 +173,10 @@ export function Perfil() {
               <InputTelaCheia
                 modo="tel"
                 value={celular}
-                onValorChange={(v) => void aoMudarCelularLogin(v)}
+                onValorChange={(v) => {
+                  setCelular(v);
+                  if (telefoneDigitosCompleto(v)) salvarCelularLocalStorage(v);
+                }}
                 placeholder="(11) 98765-4321"
                 className="w-full px-4 py-3 rounded-xl border border-gray-200 dark:border-[#2a2c30] bg-gray-50 dark:bg-[#242629] text-gray-900 dark:text-white"
               />
@@ -271,11 +195,10 @@ export function Perfil() {
             </div>
             <button
               type="button"
-              onClick={() => void identificar()}
-              disabled={identificando}
-              className="w-full bg-[#6b1d2a] hover:bg-[#541622] disabled:opacity-60 text-white font-bold py-3 rounded-xl active:scale-[0.98] transition-all"
+              onClick={identificar}
+              className="w-full bg-[#6b1d2a] hover:bg-[#541622] text-white font-bold py-3 rounded-xl active:scale-[0.98] transition-all"
             >
-              {identificando ? "Salvando…" : "Entrar / criar conta"}
+              Guardar neste aparelho
             </button>
           </div>
         )}
@@ -297,7 +220,7 @@ export function Perfil() {
                   </p>
                   {!editandoNome ? (
                     <h2 className="text-xl font-black text-gray-950 dark:text-white mt-1 truncate">
-                      {nome || cliente?.nome || "Sem nome"}
+                      {nome || "Sem nome"}
                     </h2>
                   ) : (
                     <InputTelaCheia
@@ -316,7 +239,7 @@ export function Perfil() {
                   <button
                     type="button"
                     onClick={() => {
-                      setNomeEdicao(nome || cliente?.nome || "");
+                      setNomeEdicao(nome);
                       setEditandoNome(true);
                     }}
                     className="p-2.5 rounded-full bg-gray-100 dark:bg-[#2a2c30] text-gray-700 dark:text-gray-200"
@@ -338,40 +261,11 @@ export function Perfil() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => void salvarNome()}
-                    disabled={salvandoNome}
-                    className="flex-1 py-2.5 rounded-xl bg-[#6b1d2a] text-white font-bold text-sm disabled:opacity-60"
+                    onClick={salvarNome}
+                    className="flex-1 py-2.5 rounded-xl bg-[#6b1d2a] text-white font-bold text-sm"
                   >
-                    {salvandoNome ? "Salvando…" : "Salvar"}
+                    Salvar
                   </button>
-                </div>
-              )}
-
-              {!cliente && (
-                <div className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 px-4 py-3 text-sm text-amber-800 dark:text-amber-200">
-                  Complete o cadastro com um nome para liberar cupons exclusivos
-                  no checkout.
-                  {!nome.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setNomeEdicao("");
-                        setEditandoNome(true);
-                      }}
-                      className="block mt-2 font-bold text-[#6b1d2a]"
-                    >
-                      Informar nome agora
-                    </button>
-                  )}
-                  {nome.trim() && (
-                    <button
-                      type="button"
-                      onClick={() => void identificar()}
-                      className="block mt-2 font-bold text-[#6b1d2a]"
-                    >
-                      Salvar cadastro
-                    </button>
-                  )}
                 </div>
               )}
 
@@ -385,83 +279,10 @@ export function Perfil() {
               </button>
             </section>
 
-            {/* Stats */}
-            {cliente && (
-              <section className="grid grid-cols-3 gap-2">
-                <div className="bg-white dark:bg-[#181a1b] rounded-2xl border border-gray-200 dark:border-[#2a2c30] p-3 text-center">
-                  <p className="text-[0.625rem] font-bold uppercase tracking-wider text-gray-500">
-                    Pedidos
-                  </p>
-                  <p className="text-xl font-black text-gray-950 dark:text-white mt-1">
-                    {cliente.total_pedidos}
-                  </p>
-                </div>
-                <div className="bg-white dark:bg-[#181a1b] rounded-2xl border border-gray-200 dark:border-[#2a2c30] p-3 text-center">
-                  <p className="text-[0.625rem] font-bold uppercase tracking-wider text-gray-500">
-                    Gasto
-                  </p>
-                  <p className="text-sm font-black text-[#6b1d2a] mt-1.5">
-                    {formatarMoeda(cliente.valor_gasto)}
-                  </p>
-                </div>
-                <div className="bg-white dark:bg-[#181a1b] rounded-2xl border border-gray-200 dark:border-[#2a2c30] p-3 text-center">
-                  <p className="text-[0.625rem] font-bold uppercase tracking-wider text-gray-500">
-                    Último
-                  </p>
-                  <p className="text-[0.6875rem] font-bold text-gray-800 dark:text-gray-200 mt-1.5 leading-tight">
-                    {cliente.ultimo_pedido
-                      ? formatarDataHora(cliente.ultimo_pedido)
-                      : "—"}
-                  </p>
-                </div>
-              </section>
-            )}
-
-            {/* Cupons */}
-            <section className="bg-white dark:bg-[#181a1b] rounded-2xl border border-gray-200 dark:border-[#2a2c30] p-5">
-              <div className="flex items-center gap-2 mb-3">
-                <Ticket size={18} className="text-[#6b1d2a]" />
-                <h3 className="font-bold text-gray-950 dark:text-white">
-                  Seus cupons
-                </h3>
-              </div>
-              {!cliente ? (
-                <p className="text-sm text-gray-500">
-                  Identifique-se para ver cupons exclusivos.
-                </p>
-              ) : cupons.length === 0 ? (
-                <p className="text-sm text-gray-500">
-                  Nenhum cupom exclusivo disponível no momento.
-                </p>
-              ) : (
-                <ul className="space-y-2">
-                  {cupons.map((cupom) => (
-                    <li
-                      key={cupom.id}
-                      className="rounded-xl bg-gray-50 dark:bg-[#242629] border border-gray-100 dark:border-[#2a2c30] px-4 py-3"
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-black tracking-wide text-gray-950 dark:text-white">
-                          {cupom.codigo}
-                        </span>
-                        <span className="text-xs font-bold text-[#6b1d2a]">
-                          {rotuloCupomResumo(cupom)}
-                        </span>
-                      </div>
-                      <p className="text-xs text-gray-500 mt-1">
-                        Use o código no carrinho
-                        {cupom.valor_minimo
-                          ? ` · pedido mín. ${formatarMoeda(cupom.valor_minimo)}`
-                          : ""}
-                        {cupom.limite_uso != null
-                          ? ` · ${Math.max(cupom.limite_uso - cupom.usos, 0)} uso(s) restante(s)`
-                          : ""}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            <p className="rounded-2xl border border-amber-200 dark:border-amber-900 bg-amber-50 dark:bg-amber-950/30 p-4 text-sm text-amber-800 dark:text-amber-200">
+              Pontos e cupons da sua conta estão temporariamente indisponíveis.
+              Códigos de cupom continuam valendo na hora do pedido.
+            </p>
 
             {/* Pedidos */}
             <section>

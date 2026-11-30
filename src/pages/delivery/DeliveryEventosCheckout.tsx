@@ -1,3 +1,4 @@
+import { criarPedidoEventoPublico } from "../../lib/checkoutPublico";
 import { guardarPedidoLocal } from "../../lib/meusIdsLocais";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -7,7 +8,6 @@ import { Input } from "../../components/ui/input";
 import {
   cpfValido,
   formatarCpf,
-  garantirClienteCheckout,
 } from "../../lib/deliveryCliente";
 import { iniciarCheckoutAsaas } from "../../lib/deliveryPedido";
 import {
@@ -142,11 +142,6 @@ export function DeliveryEventosCheckout() {
     }
     try {
       setEnviando(true);
-      const cliente = await garantirClienteCheckout({
-        nome,
-        celular: telefone,
-        email,
-      });
       const porProduto = agruparCaixasPorProduto(itens);
       const itensRpc = [...porProduto.entries()].flatMap(([produtoId]) => {
         const caixas = itens.filter((i) => i.produtoId === produtoId);
@@ -169,10 +164,10 @@ export function DeliveryEventosCheckout() {
         }));
       });
 
-      const { data: criado, error } = await supabase.rpc("criar_pedido_evento", {
+      const payload = await criarPedidoEventoPublico({
         p_cliente_nome: nome.trim(),
         p_cliente_celular: telefone,
-        p_cliente_id: cliente.id,
+        p_email: email.trim(),
         p_quem_retira: (quemRetira || nome).trim(),
         p_cpf: cpf,
         p_data_retirada: data,
@@ -184,11 +179,6 @@ export function DeliveryEventosCheckout() {
         p_subtotal: subtotal,
         p_total: total,
       });
-      if (error) throw new Error(error.message);
-      const payload = criado as {
-        pedido_id?: string;
-        avisos?: string[];
-      };
       const avisos = Array.isArray(payload?.avisos) ? payload.avisos : [];
       if (avisos.length) {
         toast.warning(avisos.join(" "));
@@ -200,7 +190,6 @@ export function DeliveryEventosCheckout() {
       const checkout = await iniciarCheckoutAsaas(pedidoId, {
         email,
         cpf,
-        clienteId: cliente.id,
         forcarNovo: true,
       });
       window.location.href = checkout.checkout_url;

@@ -122,168 +122,6 @@ export async function buscarClienteDeliveryPorCelular(
   return mapClienteDelivery(data);
 }
 
-/**
- * Após login (Google ou SMS): resolve o registro em `clientes`.
- * Prioriza auth_user_id; depois celular do Auth; cria stub mínimo se preciso.
- */
-export async function resolverClienteAposAuth(opts: {
-  authUserId: string;
-  /** Celular do Auth (E.164 ou dígitos BR). */
-  phone?: string | null;
-  nomeSugestao?: string | null;
-  emailSugestao?: string | null;
-}): Promise<ClienteDelivery | null> {
-  const porAuth = await buscarClientePorAuthUserId(opts.authUserId);
-  if (porAuth) return porAuth;
-
-  let celularDigitos = "";
-  if (opts.phone) {
-    let d = opts.phone.replace(/\D/g, "");
-    if (d.startsWith("55") && d.length >= 12) d = d.slice(2);
-    celularDigitos = d.slice(0, 11);
-  }
-
-  if (celularDigitos.length >= 10) {
-    const porCelular = await buscarClienteDeliveryPorCelular(celularDigitos);
-    if (porCelular) {
-      if (
-        porCelular.auth_user_id &&
-        porCelular.auth_user_id !== opts.authUserId
-      ) {
-        throw new Error(
-          "Este telefone já está vinculado a outra conta. Entre com a conta correta.",
-        );
-      }
-      const { data, error } = await supabase
-        .from("clientes")
-        .update({
-          auth_user_id: opts.authUserId,
-          email: opts.emailSugestao?.trim() || porCelular.email,
-          nome:
-            porCelular.nome?.trim() ||
-            opts.nomeSugestao?.trim() ||
-            porCelular.nome,
-        })
-        .eq("id", porCelular.id)
-        .select(SELECT_CLIENTE_DELIVERY)
-        .single();
-      if (error) throw new Error(error.message);
-      return mapClienteDelivery(data);
-    }
-
-    const nome =
-      opts.nomeSugestao?.trim() ||
-      `Cliente ${celularDigitos.slice(-4)}`;
-    const { data, error } = await supabase
-      .from("clientes")
-      .insert({
-        nome,
-        celular: celularDigitos,
-        email: opts.emailSugestao?.trim() || null,
-        auth_user_id: opts.authUserId,
-      })
-      .select(SELECT_CLIENTE_DELIVERY)
-      .single();
-    if (error) throw new Error(error.message);
-    return mapClienteDelivery(data);
-  }
-
-  return null;
-}
-
-/** Cria ou atualiza cliente vinculado ao usuário autenticado (Google).
- * Prioriza match por celular (cadastro presencial / delivery antigo). */
-export async function upsertClienteAuth(opts: {
-  authUserId: string;
-  nome: string;
-  email?: string | null;
-  celular?: string | null;
-  cpf?: string | null;
-}): Promise<ClienteDelivery> {
-  const nome = opts.nome.trim();
-  const erroNome = mensagemNomeIncompleto(nome);
-  if (erroNome) throw new Error(erroNome);
-
-  const celular = opts.celular
-    ? normalizarTelefoneParaSalvar(opts.celular)
-    : null;
-  if (!celular || celular.length < 10) {
-    throw new Error("Celular obrigatório.");
-  }
-  const cpf = opts.cpf ? soDigitosCpf(opts.cpf) : null;
-  const email = opts.email?.trim() || null;
-
-  const porAuth = await buscarClientePorAuthUserId(opts.authUserId);
-  const porCelular = await buscarClienteDeliveryPorCelular(celular);
-
-  if (
-    porCelular?.auth_user_id &&
-    porCelular.auth_user_id !== opts.authUserId
-  ) {
-    throw new Error(
-      "Este telefone já está vinculado a outra conta Google.",
-    );
-  }
-
-  // Telefone já existe → vincula e atualiza
-  if (porCelular) {
-    // Se havia outro registro só do Google (stub antigo), desvincula
-    if (porAuth && porAuth.id !== porCelular.id) {
-      await supabase
-        .from("clientes")
-        .update({ auth_user_id: null })
-        .eq("id", porAuth.id);
-    }
-
-    const { data, error } = await supabase
-      .from("clientes")
-      .update({
-        auth_user_id: opts.authUserId,
-        nome,
-        email: email || porCelular.email,
-        celular,
-        cpf: cpf || porCelular.cpf,
-      })
-      .eq("id", porCelular.id)
-      .select(SELECT_CLIENTE_DELIVERY)
-      .single();
-    if (error) throw new Error(error.message);
-    return mapClienteDelivery(data);
-  }
-
-  // Já vinculado ao Google, sem conflito de telefone → atualiza
-  if (porAuth) {
-    const { data, error } = await supabase
-      .from("clientes")
-      .update({
-        nome,
-        email: email || porAuth.email,
-        celular,
-        cpf: cpf || porAuth.cpf,
-      })
-      .eq("id", porAuth.id)
-      .select(SELECT_CLIENTE_DELIVERY)
-      .single();
-    if (error) throw new Error(error.message);
-    return mapClienteDelivery(data);
-  }
-
-  const { data, error } = await supabase
-    .from("clientes")
-    .insert({
-      auth_user_id: opts.authUserId,
-      nome,
-      email,
-      celular,
-      cpf,
-    })
-    .select(SELECT_CLIENTE_DELIVERY)
-    .single();
-
-  if (error) throw new Error(error.message);
-  return mapClienteDelivery(data);
-}
-
 export function cadastroDeliveryCompleto(c: ClienteDelivery | null): boolean {
   if (!c) return false;
   return Boolean(
@@ -295,50 +133,21 @@ export function cadastroDeliveryCompleto(c: ClienteDelivery | null): boolean {
   );
 }
 
-/** Convidado no checkout: encontra por telefone ou cria cliente sem Google. */
-export async function garantirClienteCheckout(opts: {
-  nome: string;
-  celular: string;
-  email?: string | null;
-}): Promise<ClienteDelivery> {
-  const nome = opts.nome.trim();
+/** Quem tem login altera o próprio cadastro. O celular só a loja muda. */
+export async function atualizarMeuCadastro(
+  clienteId: string,
+  dados: { nome: string; email: string | null },
+): Promise<ClienteDelivery> {
+  const nome = dados.nome.trim();
   const erroNome = mensagemNomeIncompleto(nome);
   if (erroNome) throw new Error(erroNome);
 
-  const celular = normalizarTelefoneParaSalvar(opts.celular);
-  if (celular.length < 10) {
-    throw new Error("Informe um telefone válido com DDD.");
-  }
-
-  const email = opts.email?.trim() || null;
-  const existente = await buscarClienteDeliveryPorCelular(celular);
-
-  if (existente) {
-    const { data, error } = await supabase
-      .from("clientes")
-      .update({
-        nome,
-        email: email || existente.email,
-        celular,
-      })
-      .eq("id", existente.id)
-      .select(SELECT_CLIENTE_DELIVERY)
-      .single();
-    if (error) throw new Error(error.message);
-    return mapClienteDelivery(data);
-  }
-
   const { data, error } = await supabase
     .from("clientes")
-    .insert({
-      nome,
-      email,
-      celular,
-      auth_user_id: null,
-    })
+    .update({ nome, email: dados.email?.trim() || null })
+    .eq("id", clienteId)
     .select(SELECT_CLIENTE_DELIVERY)
     .single();
-
   if (error) throw new Error(error.message);
   return mapClienteDelivery(data);
 }

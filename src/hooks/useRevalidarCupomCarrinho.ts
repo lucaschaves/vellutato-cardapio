@@ -1,8 +1,6 @@
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { buscarClientePorCelular } from "../lib/clientes";
 import { validarCupom } from "../lib/cupons";
-import { normalizarTelefoneParaSalvar } from "../lib/telefone";
 import { useCartStore } from "../store/useCartStore";
 
 export function useRevalidarCupomCarrinho(
@@ -34,23 +32,12 @@ export function useRevalidarCupomCarrinho(
 
       try {
         const subtotal = obterSubtotal();
-        const celularNorm = normalizarTelefoneParaSalvar(celular);
-        let clienteId: string | null = null;
-
-        if (celularNorm.length >= 10) {
-          const cliente = await buscarClientePorCelular(celularNorm);
-          clienteId = cliente?.id ?? null;
-        }
 
         const atuais = [...useCartStore.getState().cuponsAplicados];
         for (const atual of atuais) {
           if (cancelado) return;
 
-          const resultado = await validarCupom(
-            atual.codigo,
-            subtotal,
-            clienteId,
-          );
+          const resultado = await validarCupom(atual.codigo, subtotal, celular);
 
           if (cancelado) return;
 

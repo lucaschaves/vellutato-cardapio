@@ -18,6 +18,13 @@ describe("classificarErroRpc", () => {
     }
   });
 
+  it.each(["CADASTRO_INVALIDO", "ORIGEM_INVALIDA"])("%s é erro de negócio", (prefixo) => {
+    expect(classificarErroRpc({ message: `${prefixo}: Informe um telefone válido com DDD.` })).toEqual({
+      tipo: "negocio",
+      mensagem: "Informe um telefone válido com DDD.",
+    });
+  });
+
   it("reconhece estoque insuficiente", () => {
     const r = classificarErroRpc({
       message: "Estoque insuficiente para o produto X",

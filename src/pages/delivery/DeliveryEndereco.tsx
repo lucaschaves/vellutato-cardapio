@@ -169,11 +169,7 @@ export function DeliveryEndereco() {
         limparRascunhoEndereco();
         toast.success("Endereço salvo!");
       } else if (!logado) {
-        toast.message("Endereço guardado. Entre para salvar na sua conta.");
-      } else if (!cadastroCompleto) {
-        toast.message("Endereço guardado. Complete o cadastro para salvar.");
-        navigate("/cadastro");
-        return;
+        toast.message("Endereço guardado neste aparelho.");
       } else {
         toast.success("Endereço definido para entrega!");
       }
