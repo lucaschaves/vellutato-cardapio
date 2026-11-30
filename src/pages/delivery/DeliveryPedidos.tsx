@@ -1,10 +1,9 @@
 import { ChevronDown, ExternalLink, RotateCcw } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { IdentificarTelefoneDelivery } from "../../components/IdentificarTelefoneDelivery";
 import { ModalConfirmacao } from "../../components/ModalConfirmacao";
-import { useClienteDeliverySessao } from "../../hooks/useClienteDeliverySessao";
+import { useConsultaRepetida } from "../../hooks/useConsultaRepetida";
 import {
   cancelarPedidoDeliveryAguardando,
   cancelarPedidosDeliveryExpirados,
@@ -21,21 +20,11 @@ import {
   pedidoEmAndamento,
   rotuloStatusCliente,
 } from "../../lib/pedidoStatusCliente";
-import { supabase } from "../../lib/supabase";
+import {
+  buscarPedidosDelivery,
+  type PedidoListaDelivery as PedidoLista,
+} from "../../lib/listaPedidosDelivery";
 import { urlDelivery } from "../../lib/urlDelivery";
-
-interface PedidoLista {
-  id: string;
-  sequencia_pedido: number;
-  status: string;
-  status_pagamento: string | null;
-  modalidade: string | null;
-  total: number | null;
-  criado_em: string;
-  tracking_url: string | null;
-  cliente_id?: string | null;
-  pedido_itens: ItemPedidoDelivery[];
-}
 
 function totalLinhaItem(item: ItemPedidoDelivery): number {
   const adicionais = (item.pedido_item_adicionais || []).reduce(
@@ -94,7 +83,6 @@ function CardPedido({
       const checkout = await iniciarCheckoutAsaas(p.id, {
         email,
         forcarNovo: true,
-        clienteId: guest?.clienteId || p.cliente_id,
       });
       window.location.assign(checkout.checkout_url);
     } catch (e: unknown) {
@@ -288,84 +276,31 @@ function CardPedido({
 }
 
 export function DeliveryPedidos() {
-  const { cliente, carregando, precisaIdentificar, identificarPorTelefone } =
-    useClienteDeliverySessao();
   const [pedidos, setPedidos] = useState<PedidoLista[]>([]);
   const [pedidoAbertoId, setPedidoAbertoId] = useState<string | null>(null);
-  const [carregandoLista, setCarregandoLista] = useState(false);
+  const [carregandoLista, setCarregandoLista] = useState(true);
 
-  useEffect(() => {
-    if (!cliente?.id) return;
-    let ativo = true;
+  const carregar = useCallback(async () => {
+    try {
+      await cancelarPedidosDeliveryExpirados();
+      // Expirados são apagados no RPC; filtra resíduos antigos sem pagamento.
+      const lista = (await buscarPedidosDelivery()).filter(
+        (p) =>
+          !(
+            p.status === "cancelado" &&
+            (p.status_pagamento === "expirado" ||
+              p.status_pagamento === "aguardando" ||
+              p.status_pagamento === "cancelado")
+          ),
+      );
+      setPedidos(lista);
+    } finally {
+      // em caso de erro a lista anterior permanece
+      setCarregandoLista(false);
+    }
+  }, []);
 
-    const carregar = async () => {
-      setCarregandoLista(true);
-      try {
-        await cancelarPedidosDeliveryExpirados();
-        const { data } = await supabase
-          .from("pedidos")
-          .select(
-            `
-            id, sequencia_pedido, status, modalidade, total, criado_em, tracking_url,
-            status_pagamento, cliente_id,
-            pedido_itens (
-              id, produto_id, quantidade, preco_unitario, observacoes, modo_consumo,
-              produtos (
-                nome, imagem_url, preco, preco_promocional, em_promocao,
-                disponibilidade, controlar_estoque, quantidade_estoque
-              ),
-              pedido_item_adicionais (
-                adicional_id, preco_aplicado,
-                adicionais ( nome )
-              ),
-              pedido_item_combo_escolhas (
-                grupo_id, produto_escolhido_id, nome_grupo, nome_produto, delta_preco
-              )
-            )
-          `,
-          )
-          .eq("cliente_id", cliente.id)
-          .eq("origem", "delivery")
-          .order("criado_em", { ascending: false })
-          .limit(40);
-        if (!ativo) return;
-        // Expirados são apagados no RPC; filtra resíduos antigos sem pagamento.
-        const lista = ((data as unknown as PedidoLista[]) || []).filter(
-          (p) =>
-            !(
-              p.status === "cancelado" &&
-              (p.status_pagamento === "expirado" ||
-                p.status_pagamento === "aguardando" ||
-                p.status_pagamento === "cancelado")
-            ),
-        );
-        setPedidos(lista);
-      } finally {
-        if (ativo) setCarregandoLista(false);
-      }
-    };
-
-    void carregar();
-
-    const canal = supabase
-      .channel(`meus_pedidos_${cliente.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "*",
-          schema: "public",
-          table: "pedidos",
-          filter: `cliente_id=eq.${cliente.id}`,
-        },
-        () => void carregar(),
-      )
-      .subscribe();
-
-    return () => {
-      ativo = false;
-      void supabase.removeChannel(canal);
-    };
-  }, [cliente?.id]);
+  useConsultaRepetida(carregar, 30_000, true);
 
   const { emAndamento, historico } = useMemo(() => {
     const ativos: PedidoLista[] = [];
@@ -377,27 +312,14 @@ export function DeliveryPedidos() {
     return { emAndamento: ativos, historico: finais };
   }, [pedidos]);
 
-  if (carregando) {
-    return (
-      <div className="flex justify-center py-20">
-        <div className="animate-spin h-8 w-8 border-4 border-cookie-primary border-t-transparent rounded-full" />
-      </div>
-    );
-  }
-
-  if (precisaIdentificar) {
-    return (
-      <IdentificarTelefoneDelivery
-        titulo="Meus pedidos"
-        descricao="Informe o celular usado no pedido (11 dígitos com DDD)."
-        onIdentificar={identificarPorTelefone}
-      />
-    );
-  }
-
   return (
     <div className="space-y-6 pb-4">
-      <h1 className="text-2xl font-black">Meus pedidos</h1>
+      <div>
+        <h1 className="text-2xl font-black">Meus pedidos</h1>
+        <p className="text-sm text-zinc-500">
+          Pedidos feitos neste aparelho. Com login, aparecem os da sua conta.
+        </p>
+      </div>
 
       {carregandoLista && pedidos.length === 0 && (
         <div className="flex justify-center py-10">
@@ -406,7 +328,7 @@ export function DeliveryPedidos() {
       )}
 
       {!carregandoLista && pedidos.length === 0 && (
-        <p className="text-sm text-zinc-500">Nenhum pedido ainda.</p>
+        <p className="text-sm text-zinc-500">Nenhum pedido neste aparelho ainda.</p>
       )}
 
       {emAndamento.length > 0 && (

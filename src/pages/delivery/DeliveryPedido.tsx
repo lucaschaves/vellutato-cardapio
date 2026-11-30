@@ -1,7 +1,7 @@
 import { guardarPedidoLocal } from "../../lib/meusIdsLocais";
 import { emModoToten } from "../../lib/modoCardapio";
 import { Bell, MessageCircle, RotateCcw, Ticket } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { BotaoInstalarPwa } from "../../components/BotaoInstalarPwa";
@@ -32,8 +32,8 @@ import {
   montarTimelinePedido,
   rotuloStatusCliente,
 } from "../../lib/pedidoStatusCliente";
-import { formatarTelefoneDeSalvo } from "../../lib/telefone";
-import { supabase } from "../../lib/supabase";
+import { useConsultaRepetida } from "../../hooks/useConsultaRepetida";
+import { obterPedidoPublico } from "../../lib/pedidosPublicos";
 import { ativarPushPedido, pushSuportado } from "../../lib/webPush";
 import { useCartStore } from "../../store/useCartStore";
 import { urlDelivery, urlDeliveryAbsoluta } from "../../lib/urlDelivery";
@@ -92,66 +92,61 @@ export function DeliveryPedido() {
     }
   }, [params]);
 
-  useEffect(() => {
+  // o que já foi feito para o pedido aberto; a consulta repetida não pode refazer
+  const idAberto = useRef(id);
+  idAberto.current = id;
+  const carregadoRef = useRef<{ id: string; status: string } | null>(null);
+  const sacolaLimpaRef = useRef<string | null>(null);
+
+  const pedidoSumiu = useCallback(() => {
+    toast.message(
+      "Este pedido expirou ou não está mais disponível. Monte um novo quando quiser.",
+    );
+    navigate(urlDelivery("/pedidos"), { replace: true });
+  }, [navigate]);
+
+  const carregar = useCallback(async () => {
     if (!id) return;
-    let cancelado = false;
-
-    const carregar = async () => {
-      try {
+    const anterior = carregadoRef.current?.id === id ? carregadoRef.current : null;
+    try {
+      if (!anterior || anterior.status === "aguardando_pagamento") {
         await cancelarPedidosDeliveryExpirados();
-        const p = await buscarPedidoDelivery(id);
-        if (cancelado) return;
-        setPedido(p);
-        // quem abre o link no próprio aparelho volta a achar o pedido sem login
-        if (!emModoToten()) guardarPedidoLocal(p.id);
-        if (p.status === "entregue") {
-          void buscarCupomRetornoDoPedido(p.id).then(setCupomRetorno);
-        } else {
-          setCupomRetorno(null);
-        }
-        if (
-          p.status_pagamento === "pago" ||
-          p.status_pagamento === "sinal" ||
-          p.status_pagamento === "na_loja"
-        ) {
-          limparCarrinho();
-        }
-        return p;
-      } catch (e) {
-        console.error(e);
-        if (!cancelado) {
-          toast.message(
-            "Este pedido expirou ou não está mais disponível. Monte um novo quando quiser.",
-          );
-          navigate(urlDelivery("/pedidos"), { replace: true });
-        }
-        return null;
-      } finally {
-        if (!cancelado) setCarregando(false);
       }
-    };
+      const p = await obterPedidoPublico(id);
+      if (idAberto.current !== id) return;
+      if (!p) {
+        pedidoSumiu();
+        return;
+      }
+      carregadoRef.current = { id, status: p.status };
+      setPedido(p);
+      // quem abre o link no próprio aparelho volta a achar o pedido sem login
+      if (!anterior && !emModoToten()) guardarPedidoLocal(p.id);
+      if (p.status !== "entregue") {
+        setCupomRetorno(null);
+      } else {
+        void buscarCupomRetornoDoPedido(p.id).then(setCupomRetorno);
+      }
+      // uma vez por pedido: depois disso a sacola pode ter uma compra nova
+      if (
+        sacolaLimpaRef.current !== id &&
+        (p.status_pagamento === "pago" ||
+          p.status_pagamento === "sinal" ||
+          p.status_pagamento === "na_loja")
+      ) {
+        sacolaLimpaRef.current = id;
+        limparCarrinho();
+      }
+    } catch (e) {
+      console.error(e);
+      // falha de rede depois de carregado mantém a tela; a próxima consulta tenta de novo
+      if (!anterior && idAberto.current === id) pedidoSumiu();
+    } finally {
+      if (idAberto.current === id) setCarregando(false);
+    }
+  }, [id, limparCarrinho, pedidoSumiu]);
 
-    void carregar();
-
-    const canal = supabase
-      .channel(`pedido_delivery_${id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "pedidos",
-          filter: `id=eq.${id}`,
-        },
-        () => void carregar(),
-      )
-      .subscribe();
-
-    return () => {
-      cancelado = true;
-      supabase.removeChannel(canal);
-    };
-  }, [id, limparCarrinho]);
+  useConsultaRepetida(carregar, 10_000, Boolean(id));
 
   useEffect(() => {
     if (!id || params.get("pago") !== "1") return;
@@ -179,6 +174,7 @@ export function DeliveryPedido() {
           const p = await buscarPedidoDelivery(id);
           if (!cancelado) {
             setPedido(p);
+            sacolaLimpaRef.current = id;
             limparCarrinho();
             toast.success("Pagamento confirmado!");
           }
@@ -212,6 +208,7 @@ export function DeliveryPedido() {
               p.status_pagamento === "sinal"
             ) {
               syncFeitoRef.current = true;
+              sacolaLimpaRef.current = id;
               limparCarrinho();
               window.clearInterval(intervalo);
             }
@@ -234,10 +231,7 @@ export function DeliveryPedido() {
     if (!pedido || ativandoPush) return;
     setAtivandoPush(true);
     try {
-      const res = await ativarPushPedido({
-        pedidoId: pedido.id,
-        clienteId: pedido.cliente_id,
-      });
+      const res = await ativarPushPedido({ pedidoId: pedido.id });
       if (!res.ok) {
         toast.error(res.motivo);
         return;
@@ -257,18 +251,8 @@ export function DeliveryPedido() {
     if (!pedido || pagandoNovamente) return;
     setPagandoNovamente(true);
     try {
-      const clientesRel = (
-        pedido as {
-          clientes?: { email?: string | null } | { email?: string | null }[];
-        }
-      ).clientes;
-      const emailCliente = Array.isArray(clientesRel)
-        ? clientesRel[0]?.email
-        : clientesRel?.email;
-      const email =
-        emailCliente?.trim() ||
-        lerGuestDeliveryLocal()?.email?.trim() ||
-        null;
+      // o e-mail não vem mais do banco: usa o que este aparelho guardou no checkout
+      const email = lerGuestDeliveryLocal()?.email?.trim() || null;
 
       if (!email || !email.includes("@")) {
         toast.error(
@@ -281,7 +265,6 @@ export function DeliveryPedido() {
       const checkout = await iniciarCheckoutAsaas(pedido.id, {
         email,
         forcarNovo: true,
-        clienteId: pedido.cliente_id,
       });
       window.location.assign(checkout.checkout_url);
     } catch (e: unknown) {
@@ -404,8 +387,8 @@ export function DeliveryPedido() {
             `Pedido #${pedido.sequencia_pedido} já pago na Vellutato.`,
             `Quero combinar entrega em vez de retirada.`,
             `Cliente: ${pedido.cliente_nome}`,
-            pedido.cliente_celular
-              ? `Telefone: ${formatarTelefoneDeSalvo(pedido.cliente_celular)}`
+            pedido.cliente_celular_final
+              ? `Telefone: final ${pedido.cliente_celular_final}`
               : "",
             pedido.agendado_para
               ? `Retirada combinada: ${new Intl.DateTimeFormat("pt-BR", {
@@ -440,7 +423,9 @@ export function DeliveryPedido() {
       sequencia: pedido.sequencia_pedido,
       pedidoId: pedido.id,
       clienteNome: pedido.cliente_nome,
-      clienteCelular: formatarTelefoneDeSalvo(pedido.cliente_celular),
+      clienteCelular: pedido.cliente_celular_final
+        ? `final ${pedido.cliente_celular_final}`
+        : null,
       modalidade: pedido.modalidade,
       statusRotulo: statusExibido,
       total: Number(pedido.valor_total || pedido.total || 0),

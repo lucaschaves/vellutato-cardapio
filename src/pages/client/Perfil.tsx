@@ -34,7 +34,7 @@ import {
   formatarMoeda,
   obterClasseStatus,
 } from "../../lib/pedidosAdmin";
-import { supabase } from "../../lib/supabase";
+import { useConsultaRepetida } from "../../hooks/useConsultaRepetida";
 import {
   formatarTelefoneDeSalvo,
   lerCelularLocalStorage,
@@ -96,15 +96,9 @@ export function Perfil() {
       if (perfil) {
         setNome(perfil.nome);
         localStorage.setItem("cliente_nome", perfil.nome);
-        const [listaCupons, listaPedidos] = await Promise.all([
-          buscarCuponsDoCliente(perfil.id),
-          buscarMeusPedidos(celular),
-        ]);
-        setCupons(listaCupons);
-        setPedidos(listaPedidos);
+        setCupons(await buscarCuponsDoCliente(perfil.id));
       } else {
         setCupons([]);
-        setPedidos(await buscarMeusPedidos(celular));
       }
     } catch (erro: unknown) {
       const mensagem = erro instanceof Error ? erro.message : String(erro);
@@ -119,29 +113,12 @@ export function Perfil() {
     void carregarTudo();
   }, [carregarTudo]);
 
-  useEffect(() => {
-    if (!celularValido) return;
+  // pedidos feitos neste aparelho, independentes do celular digitado
+  const carregarPedidos = useCallback(async () => {
+    setPedidos(await buscarMeusPedidos());
+  }, []);
 
-    const canal = supabase
-      .channel(`perfil-pedidos-${celularNormalizado}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "pedidos",
-          filter: `cliente_celular=eq.${celularNormalizado}`,
-        },
-        () => {
-          void carregarTudo();
-        },
-      )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(canal);
-    };
-  }, [carregarTudo, celularNormalizado, celularValido]);
+  useConsultaRepetida(carregarPedidos, 30_000, celularValido);
 
   const identificar = async () => {
     if (!celularValido) {
@@ -491,7 +468,7 @@ export function Perfil() {
               <div className="flex items-center gap-2 mb-3 px-1">
                 <ClipboardList size={18} className="text-[#6b1d2a]" />
                 <h3 className="font-bold text-gray-950 dark:text-white">
-                  Meus pedidos
+                  Pedidos feitos neste aparelho
                 </h3>
               </div>
 
@@ -499,7 +476,7 @@ export function Perfil() {
                 <div className="text-center py-10 text-gray-500 bg-white dark:bg-[#181a1b] rounded-2xl border border-gray-200 dark:border-[#2a2c30]">
                   <ClipboardList size={40} className="mx-auto mb-2 opacity-20" />
                   <p className="font-medium text-sm">
-                    Nenhum pedido encontrado para este celular.
+                    Nenhum pedido feito neste aparelho.
                   </p>
                 </div>
               ) : (

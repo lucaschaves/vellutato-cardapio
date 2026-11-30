@@ -124,12 +124,16 @@ export async function ativarPushPedido(opts: {
     return { ok: false, motivo: "Falha ao obter dados da subscription." };
   }
 
-  const { error } = await supabase.rpc("salvar_push_subscription", {
+  // o aviso fica ligado só ao pedido; função ainda fora de types/supabase.ts
+  const rpc = supabase.rpc.bind(supabase) as unknown as (
+    funcao: string,
+    args: Record<string, unknown>,
+  ) => PromiseLike<{ error: { message: string } | null }>;
+  const { error } = await rpc("salvar_push_pedido_publico", {
     p_endpoint: json.endpoint,
     p_p256dh: json.keys.p256dh,
     p_auth: json.keys.auth,
     p_pedido_id: opts.pedidoId || null,
-    p_cliente_id: opts.clienteId || null,
   });
 
   if (error) {
