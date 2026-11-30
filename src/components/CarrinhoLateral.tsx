@@ -1,3 +1,4 @@
+import { guardarPedidoLocal } from "../lib/meusIdsLocais";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   Gift,
@@ -597,6 +598,9 @@ export function CarrinhoLateral({
           })),
         })),
       });
+
+      // totem é aparelho compartilhado: guardar mostraria o pedido ao próximo cliente
+      if (origem !== "totem") guardarPedidoLocal(pedido.pedido_id);
 
       if (cuponsPedido.length > 0) {
         await anexarCuponsPedido(pedido.pedido_id, cuponsPedido);

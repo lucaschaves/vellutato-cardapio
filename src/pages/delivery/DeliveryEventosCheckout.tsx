@@ -1,3 +1,4 @@
+import { guardarPedidoLocal } from "../../lib/meusIdsLocais";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -194,6 +195,7 @@ export function DeliveryEventosCheckout() {
       }
       const pedidoId = payload?.pedido_id;
       if (!pedidoId) throw new Error("Pedido não retornado.");
+      guardarPedidoLocal(pedidoId);
       limpar();
       const checkout = await iniciarCheckoutAsaas(pedidoId, {
         email,

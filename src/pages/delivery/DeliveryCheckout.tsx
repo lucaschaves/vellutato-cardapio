@@ -1,3 +1,4 @@
+import { guardarPedidoLocal } from "../../lib/meusIdsLocais";
 import { Copy, Minus, Plus, Ticket, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
@@ -1417,6 +1418,8 @@ export function DeliveryCheckout() {
         distancia_km: distanciaFinal,
         agendado_para: agendadoPara,
       });
+
+      guardarPedidoLocal(resultado.pedido_id);
 
       if (cuponsPedido.length > 0) {
         await anexarCuponsPedido(resultado.pedido_id, cuponsPedido);

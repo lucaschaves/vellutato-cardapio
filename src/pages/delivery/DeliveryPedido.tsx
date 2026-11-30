@@ -1,3 +1,5 @@
+import { guardarPedidoLocal } from "../../lib/meusIdsLocais";
+import { emModoToten } from "../../lib/modoCardapio";
 import { Bell, MessageCircle, RotateCcw, Ticket } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -100,6 +102,8 @@ export function DeliveryPedido() {
         const p = await buscarPedidoDelivery(id);
         if (cancelado) return;
         setPedido(p);
+        // quem abre o link no próprio aparelho volta a achar o pedido sem login
+        if (!emModoToten()) guardarPedidoLocal(p.id);
         if (p.status === "entregue") {
           void buscarCupomRetornoDoPedido(p.id).then(setCupomRetorno);
         } else {
