@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  apagarConversaLocal,
   guardarConversaLocal,
   guardarPedidoLocal,
   lerConversaLocal,
@@ -84,6 +85,12 @@ describe("conversa guardada no aparelho", () => {
     expect(armazenamento.getItem("id_conversa_v1")).toBe(id(2));
   });
 
+  it("pode ser esquecida", () => {
+    guardarConversaLocal(id(1));
+    apagarConversaLocal();
+    expect(lerConversaLocal()).toBeNull();
+  });
+
   it("ignora o que não é uuid, ao gravar e ao ler", () => {
     guardarConversaLocal(id(1));
     guardarConversaLocal("qualquer");
@@ -97,6 +104,7 @@ describe("armazenamento com problema nunca derruba a loja", () => {
   const usar = () => {
     guardarPedidoLocal(id(1));
     guardarConversaLocal(id(2));
+    apagarConversaLocal();
     return [listarPedidosLocais(), lerConversaLocal()];
   };
 

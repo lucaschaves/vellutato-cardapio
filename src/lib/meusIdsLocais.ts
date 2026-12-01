@@ -54,6 +54,15 @@ export function guardarConversaLocal(id: string): void {
   if (conversa) gravar(CHAVE_CONVERSA, conversa);
 }
 
+/** Para "apagar meus dados": a conversa dá acesso às mensagens. */
+export function apagarConversaLocal(): void {
+  try {
+    localStorage.removeItem(CHAVE_CONVERSA);
+  } catch {
+    // sem armazenamento não há o que apagar
+  }
+}
+
 export function lerConversaLocal(): string | null {
   return comoId(ler(CHAVE_CONVERSA));
 }

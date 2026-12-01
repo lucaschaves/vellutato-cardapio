@@ -1,3 +1,4 @@
+import { apagarConversaLocal } from "./meusIdsLocais";
 import { formatarTelefoneBr } from "./telefone";
 import { normalizarTelefoneParaSalvar } from "./telefone";
 
@@ -65,6 +66,7 @@ export function removerEnderecoDeliveryLocal(): void {
 export function apagarDadosDeliveryLocal(): void {
   localStorage.removeItem(KEY_GUEST);
   removerEnderecoDeliveryLocal();
+  apagarConversaLocal();
 }
 
 export function lerEnderecoDeliveryLocal(): DeliveryEnderecoLocal | null {

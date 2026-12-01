@@ -7,13 +7,14 @@ import { describe, expect, it } from "vitest";
  * a partir dele, nem mandar o id do cadastro ao criar pedido. Só o painel (administrador) usa essas funções.
  */
 const PROIBIDO =
-  /\b(buscarClienteDeliveryPorCelular|buscarClientePorCelular|upsertCliente|upsertClienteAuth|resolverClienteAposAuth|garantirClienteCheckout|anexarCuponsPedido|criarPedidoDelivery|criarPedidoCompleto)\b|["'](criar_pedido_delivery|criar_pedido_completo|criar_pedido_evento|validar_cupom|anexar_cupons_pedido|buscar_meus_pedidos|salvar_push_subscription)["']/;
+  /\b(buscarClienteDeliveryPorCelular|buscarClientePorCelular|upsertCliente|upsertClienteAuth|resolverClienteAposAuth|garantirClienteCheckout|anexarCuponsPedido|criarPedidoDelivery|criarPedidoCompleto)\b|["'](criar_pedido_delivery|criar_pedido_completo|criar_pedido_evento|validar_cupom|anexar_cupons_pedido|buscar_meus_pedidos|salvar_push_subscription)["']|\bobterOuCriarConversa\b|from\(["'](conversas|mensagens)["']\)/;
 
 // painel e as definições que o painel ainda usa
 const FORA = [
   /^pages\/admin\//,
   /^components\/admin\//,
-  /^lib\/(clientes|deliveryCliente|deliveryPedido|pedidos)\.ts$/,
+  /^lib\/(clientes|deliveryCliente|deliveryPedido|pedidos|deliveryChat)\.ts$/,
+  /^context\/ChatAdminContext\.tsx$/,
   /^types\//,
   /\.test\.tsx?$/,
 ];
@@ -36,6 +37,13 @@ describe("telas públicas", () => {
         .flatMap((linha, i) => (PROIBIDO.test(linha) ? [`${nome}:${i + 1} ${linha.trim()}`] : []));
     });
     expect(achados).toEqual([]);
+  });
+
+  it("o chat do cliente não usa tempo real nem as funções do painel", () => {
+    for (const nome of ["lib/chatCliente.ts", "context/ChatClienteContext.tsx", "pages/delivery/DeliveryChat.tsx"]) {
+      const fonte = readFileSync(join(raiz, nome), "utf-8");
+      expect(fonte, nome).not.toMatch(/postgres_changes|\.channel\(|\b(listarMensagens|enviarMensagem|obterOuCriarConversa)\b/);
+    }
   });
 
   it("o vínculo de conta pelo celular não existe mais", () => {
