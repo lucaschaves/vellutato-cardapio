@@ -7,9 +7,11 @@ import { describe, expect, it } from "vitest";
  * arquivos usados pelo painel ou por quem está LOGADO (a regra por linha entrega só o que é dele).
  */
 const FECHADAS =
-  "clientes|cliente_enderecos|pedidos|pedido_itens|pedido_item_adicionais|pedido_item_combo_escolhas|pedido_cupons|cupons|conversas|mensagens|cliente_pontos|pontos_extrato";
+  "clientes|cliente_enderecos|pedidos|pedido_itens|pedido_item_adicionais|pedido_item_combo_escolhas|pedido_cupons|cupons|conversas|mensagens|cliente_pontos|pontos_extrato|precificacao_config";
 const ACESSO = new RegExp(`\\.from\\(\\s*["'\`](${FECHADAS})["'\`]\\s*\\)`);
 
+/** Tem cálculos usados na loja; o acesso à tabela é conferido no teste das margens, abaixo. */
+const CALCULO_E_PAINEL = ["lib/precificacao.ts"];
 /** Só são chamados com um cadastro vindo do login (conferido em cada tela) ou pelo painel. */
 const COM_LOGIN = ["lib/deliveryCliente.ts", "lib/clientes.ts", "lib/deliveryPontos.ts", "lib/listaPedidosDelivery.ts"];
 /** Só o painel pode importar. */
@@ -29,7 +31,7 @@ const fontes = arquivos(raiz)
 describe("tabelas que serão fechadas", () => {
   it("nenhum outro arquivo as acessa direto", () => {
     const achados = fontes
-      .filter((f) => !PAINEL.test(f.nome) && !COM_LOGIN.includes(f.nome) && !SO_PAINEL.includes(f.nome))
+      .filter((f) => !PAINEL.test(f.nome) && ![...COM_LOGIN, ...SO_PAINEL, ...CALCULO_E_PAINEL].includes(f.nome))
       .filter((f) => ACESSO.test(f.texto))
       .map((f) => f.nome);
     expect(achados).toEqual([]);
@@ -48,6 +50,15 @@ describe("tabelas que serão fechadas", () => {
         })
         .map((f) => `${f.nome} -> ${alvo}`);
     });
+    expect(achados).toEqual([]);
+  });
+
+  it("margens da loja: só o painel lê ou grava a configuração de precificação", () => {
+    // lib/precificacao.ts também tem cálculos usados na loja; o que acessa a tabela não pode sair do painel
+    const achados = fontes
+      .filter((f) => !PAINEL.test(f.nome) && f.nome !== "lib/precificacao.ts")
+      .filter((f) => /\b(buscar|salvar)PrecificacaoConfig\b/.test(f.texto))
+      .map((f) => f.nome);
     expect(achados).toEqual([]);
   });
 

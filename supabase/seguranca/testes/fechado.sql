@@ -4,7 +4,8 @@ create or replace function public.loja_aberta_agora() returns jsonb language sql
 
 create temp table fechadas (ordem int, nome text) on commit drop; -- ordem de apagar (filhas primeiro)
 insert into fechadas values (1,'mensagens'),(2,'conversas'),(3,'pontos_extrato'),(4,'cliente_pontos'),(5,'pedido_cupons'),
-  (6,'pedido_item_combo_escolhas'),(7,'pedido_item_adicionais'),(8,'pedido_itens'),(9,'pedidos'),(10,'cupons'),(11,'cliente_enderecos'),(12,'clientes');
+  (6,'pedido_item_combo_escolhas'),(7,'pedido_item_adicionais'),(8,'pedido_itens'),(9,'pedidos'),(10,'cupons'),(11,'cliente_enderecos'),(12,'clientes'),
+  (13,'precificacao_config'); -- não é dado de cliente: são as margens e o faturamento esperado da loja
 grant select on fechadas to anon, authenticated;
 
 insert into public.categorias (id, nome, slug) values ('80000000-0000-4000-8000-000000000001', 'T', 't-fechado');
@@ -31,8 +32,9 @@ insert into public.pontos_extrato (cliente_id, pontos, tipo) values ('80000000-0
 insert into public.conversas (id, cliente_id) values ('80000000-0000-4000-8000-0000000000d1','80000000-0000-4000-8000-0000000000aa');
 insert into public.mensagens (conversa_id, autor, corpo) values ('80000000-0000-4000-8000-0000000000d1','cliente','oi');
 insert into auth.users (id, email) values ('80000000-0000-4000-9000-00000000000a', 'sem-cadastro@exemplo.test');
+insert into public.precificacao_config (id) values (1) on conflict (id) do nothing; -- linha única
 
--- 1) visitante e logado sem papel: nada nas doze tabelas
+-- 1) visitante e logado sem papel: nada nas tabelas da lista
 create function pg_temp.sem_acesso(quem text) returns void language plpgsql as $$
 declare t record; n bigint; coluna text;
 begin
@@ -182,6 +184,10 @@ begin
   update public.pedidos set status = 'pronto' where id = '80000000-0000-4000-8000-0000000000b1';
   update public.clientes set nome = 'Olga Editada' where id = '80000000-0000-4000-8000-0000000000aa';
   perform public.marcar_conversa_lida_admin('80000000-0000-4000-8000-0000000000d1');
+  -- a tela de precificação grava com "inserir ou atualizar" na linha única
+  insert into public.precificacao_config (id, faturamento_esperado_mensal) values (1, 1234)
+    on conflict (id) do update set faturamento_esperado_mensal = excluded.faturamento_esperado_mensal;
+  perform pg_temp.confere((select faturamento_esperado_mensal from public.precificacao_config) = 1234, 'admin grava a precificação');
   perform pg_temp.confere(public.criar_pedido_completo(p_cliente_nome => 'Balcão', p_cliente_celular => '11988880001',
     p_cliente_id => '80000000-0000-4000-8000-0000000000aa', p_cupom_id => null, p_desconto => 0, p_origem => 'balcao',
     p_identificador => 'Balcão', p_total => 10, p_valor_total => 10,

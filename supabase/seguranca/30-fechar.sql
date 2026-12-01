@@ -1,4 +1,5 @@
--- ETAPA 2 — FECHAMENTO. Só aqui a exposição dos dados dos clientes acaba.
+-- ETAPA 2 — FECHAMENTO. Só aqui a exposição dos dados dos clientes acaba. Fecha junto a leitura pública das
+-- margens e do faturamento esperado da loja (precificacao_config).
 -- NÃO APLICAR antes de: (1) 10 a 14 aplicados; (2) Edge Functions publicadas; (3) site NOVO no ar e conferido
 -- em TODOS os totens, tablets e PWAs (a versão antiga para de funcionar). Fora do horário, com backup recente
 -- e o 39-desfazer-fechar.sql aberto ao lado. Tudo numa transação: se uma conferência falhar, nada muda.
@@ -10,7 +11,8 @@ set local lock_timeout = '5s';
 -- 0. Conferências antes de mexer -----------------------------------------------------------------------
 create function pg_temp.tabelas() returns text[] language sql as $$
   select array['clientes','cliente_enderecos','conversas','mensagens','cliente_pontos','pontos_extrato','pedidos',
-               'pedido_itens','pedido_item_adicionais','pedido_item_combo_escolhas','pedido_cupons','cupons'] $$;
+               'pedido_itens','pedido_item_adicionais','pedido_item_combo_escolhas','pedido_cupons','cupons',
+               'precificacao_config'] $$;
 -- regra que só deixa passar o administrador (nas duas formas em que o Postgres a escreve)
 create function pg_temp.so_admin(q text) returns boolean language sql as $$
   select q in ('eh_admin()', '( SELECT eh_admin() AS eh_admin)') $$;
@@ -56,7 +58,7 @@ end $$;
 create schema fechamento_backup;
 revoke all on schema fechamento_backup from public;
 
--- saem: toda regra das doze tabelas que não seja do administrador nem as de dono criadas na etapa 2
+-- saem: toda regra dessas tabelas que não seja do administrador nem as de dono criadas na etapa 2
 create table fechamento_backup.politicas as
   select tablename, policyname, permissive, roles, cmd, qual, with_check from pg_policies
    where schemaname = 'public' and tablename = any (pg_temp.tabelas()) and policyname not like 'etapa2\_%'
