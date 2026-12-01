@@ -58,7 +58,7 @@ begin
   end loop;
 end $$;
 select pg_temp.como('visitante');
-select pg_temp.confere(pg_temp.falha($c$update public.clientes set total_pedidos = 999 where id = '40000000-0000-4000-8000-0000000000aa'$c$, '42501'), 'visitante não altera totais');
+select pg_temp.confere(pg_temp.nao_altera($c$update public.clientes set total_pedidos = 999 where id = '40000000-0000-4000-8000-0000000000aa'$c$), 'visitante não altera totais');
 select pg_temp.confere(pg_temp.falha($c$insert into public.clientes (celular, nome, valor_gasto) values ('11911110009', 'X', 999)$c$, '42501'), 'visitante não cria com totais');
 select pg_temp.como('admin');
 update public.clientes set eh_teste = true where id = '40000000-0000-4000-8000-0000000000aa';

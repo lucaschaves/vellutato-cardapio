@@ -41,3 +41,10 @@ banco, Asaas, Meta e ViaCEP simulados):
 3. Tipos: `deno check` aponta 4 erros em `criar-checkout-asaas` que já existiam antes.
 4. `send-sms` fala com o provedor por **HTTP sem criptografia**: usuário, token e código viajam abertos. Já
    existia; o SMS não é usado enquanto o cadastro estiver desligado. Conferir se o provedor oferece HTTPS.
+5. Em `criar-checkout-asaas`, quem tem o id do pedido pode cancelar a cobrança ativa, gravar o CPF (se estiver vazio) e
+   escolher o e-mail da cobrança. Já existia.
+6. Funções novas com o site antigo no ar: "pagar de novo" sem e-mail guardado no aparelho passa a falhar, e
+   inscrições de aviso ligadas só ao cadastro deixam de receber. Publicar o site novo logo em seguida.
+
+O fechamento do banco (`30-fechar.sql`) **não cobre as Edge Functions**: publicá-las é parte obrigatória do roteiro
+(Task 11 do plano).

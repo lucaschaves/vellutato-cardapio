@@ -29,6 +29,18 @@ begin
   perform set_config('request.jwt.claim.role', '', true);
 end $$;
 
+-- verdadeiro se nada for alterado: recusado (42501) OU nenhuma linha alcançada (depois do fechamento a regra
+-- por linha esconde o registro e o comando "passa" sem fazer nada)
+create function pg_temp.nao_altera(comando text) returns boolean language plpgsql as $$
+declare n bigint;
+begin
+  execute comando;
+  get diagnostics n = row_count;
+  return n = 0;
+exception when sqlstate '42501' then
+  return true;
+end $$;
+
 -- verdadeiro se o comando falhar com o código esperado (sqlstate)
 create function pg_temp.falha(comando text, codigo text) returns boolean language plpgsql as $$
 begin

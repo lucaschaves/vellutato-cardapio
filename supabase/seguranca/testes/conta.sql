@@ -56,8 +56,8 @@ select pg_temp.como('visitante');
 do $$
 begin
   -- 2) vínculo e celular protegidos contra visitante
-  perform pg_temp.confere(pg_temp.falha($c$update public.clientes set auth_user_id = '20000000-0000-4000-9000-00000000000b' where id = '20000000-0000-4000-8000-0000000000aa'$c$, '42501'), 'visitante não troca vínculo');
-  perform pg_temp.confere(pg_temp.falha($c$update public.clientes set celular = '11944440077' where id = '20000000-0000-4000-8000-0000000000aa'$c$, '42501'), 'visitante não troca celular');
+  perform pg_temp.confere(pg_temp.nao_altera($c$update public.clientes set auth_user_id = '20000000-0000-4000-9000-00000000000b' where id = '20000000-0000-4000-8000-0000000000aa'$c$), 'visitante não troca vínculo');
+  perform pg_temp.confere(pg_temp.nao_altera($c$update public.clientes set celular = '11944440077' where id = '20000000-0000-4000-8000-0000000000aa'$c$), 'visitante não troca celular');
   perform pg_temp.confere(pg_temp.falha($c$insert into public.clientes (celular, nome, auth_user_id) values ('11944440076', 'X', '20000000-0000-4000-9000-00000000000b')$c$, '42501'), 'visitante não cria já vinculado');
   -- o site atual continua funcionando: atualiza nome mantendo o mesmo celular
   update public.clientes set nome = 'Cliente a', celular = '11944440001' where id = '20000000-0000-4000-8000-0000000000aa';

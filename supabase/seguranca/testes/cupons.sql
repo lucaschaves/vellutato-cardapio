@@ -32,7 +32,11 @@ begin
   foreach celular in array array['11977770001', '11977770002', '11900009999'] loop
     perform pg_temp.confere(public.validar_cupom_publico(novo, 100, celular) = base, 'a resposta não depende do telefone: ' || celular);
   end loop;
-  perform pg_temp.confere((public.validar_cupom(novo, 100) ->> 'ok')::boolean, 'a função atual também aceita pelo código');
+  -- antes do fechamento o site atual ainda chama a função antiga; depois ela é negada (testes/fechado.sql)
+  -- a condição é o estado do banco, não a permissão: se alguém a retirar por engano antes da hora, o teste falha
+  if to_regnamespace('fechamento_backup') is null then
+    perform pg_temp.confere((public.validar_cupom(novo, 100) ->> 'ok')::boolean, 'a função atual também aceita pelo código');
+  end if;
   perform pg_temp.confere(base::text not like '%70000000-0000-4000-8000-0000000000aa%', 'sem id do dono');
 
   -- exclusivos que não são ao portador: para visitante, a MESMA resposta com o telefone certo ou errado
