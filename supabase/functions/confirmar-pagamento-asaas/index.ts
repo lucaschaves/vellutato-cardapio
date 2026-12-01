@@ -155,7 +155,6 @@ Deno.serve(async (req) => {
       ok: true,
       status_pagamento: statusPagamento,
       sincronizado: true,
-      payment_id: paga.id,
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);

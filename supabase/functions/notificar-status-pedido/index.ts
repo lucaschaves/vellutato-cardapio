@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
     const { data: pedido, error } = await supabase
       .from("pedidos")
       .select(
-        "id, sequencia_pedido, status, cliente_celular, cliente_id, cliente_nome",
+        "id, sequencia_pedido, status, cliente_celular, cliente_nome",
       )
       .eq("id", pedidoId)
       .single();
@@ -105,16 +105,13 @@ Deno.serve(async (req) => {
     if (vapidPublic && vapidPrivate) {
       webpush.setVapidDetails(vapidSubject, vapidPublic, vapidPrivate);
 
-      let query = supabase.from("push_subscriptions").select("*");
-      if (pedido.cliente_id) {
-        query = query.or(
-          `pedido_id.eq.${pedido.id},cliente_id.eq.${pedido.cliente_id}`,
-        );
-      } else {
-        query = query.eq("pedido_id", pedido.id);
-      }
+      // Só as inscrições DESTE pedido. As ligadas apenas ao cadastro podem ter sido criadas por quem só
+      // tinha o id dele, enquanto as regras estavam abertas, e entregariam o link do pedido a essa pessoa.
+      const { data: subs } = await supabase
+        .from("push_subscriptions")
+        .select("*")
+        .eq("pedido_id", pedido.id);
 
-      const { data: subs } = await query;
       const payload = JSON.stringify({
         title: titulo,
         body: frase,

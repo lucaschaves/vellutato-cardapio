@@ -290,9 +290,8 @@ Deno.serve(async (req) => {
       .select(
         `
         id, sequencia_pedido, total, valor_total, status_pagamento, origem,
-        cliente_nome, cliente_celular, cpf_nota, asaas_checkout_id, cliente_id,
-        endereco_json, modalidade, evento_json,
-        clientes ( email )
+        cliente_nome, cliente_celular, cpf_nota, asaas_checkout_id,
+        endereco_json, modalidade, evento_json
       `,
       )
       .eq("id", pedido_id)
@@ -307,12 +306,6 @@ Deno.serve(async (req) => {
     }
     if (pedido.origem && pedido.origem !== "delivery" && pedido.origem !== "evento") {
       return json({ erro: "Checkout só é permitido para pedidos delivery ou eventos" }, 400);
-    }
-    const clienteBody = bodyIn?.cliente_id;
-    if (clienteBody && uuidValido(clienteBody) && pedido.cliente_id) {
-      if (String(clienteBody) !== String(pedido.cliente_id)) {
-        return json({ erro: "Pedido não pertence a este cliente" }, 403);
-      }
     }
 
     const hostCheckout = isSandbox ? "https://sandbox.asaas.com" : "https://asaas.com";
@@ -347,23 +340,15 @@ Deno.serve(async (req) => {
     }
     if (valor <= 0) return json({ erro: "Valor inválido" }, 400);
 
-    const clienteRel = pedido.clientes as
-      | { email?: string | null }
-      | { email?: string | null }[]
-      | null;
-    const emailCliente = Array.isArray(clienteRel)
-      ? clienteRel[0]?.email
-      : clienteRel?.email;
+    // Esta função não pede login: quem tem o id do pedido a alcança. Por isso nada vem do cadastro
+    // (e-mail ou endereço apareceriam na página de pagamento). Vale o pedido e o que a pessoa informou.
     const email =
-      (typeof bodyIn?.email === "string" && bodyIn.email.trim()) ||
-      emailCliente?.trim() ||
-      null;
+      (typeof bodyIn?.email === "string" && bodyIn.email.trim()) || null;
 
     if (!email || !email.includes("@")) {
       return json(
         {
-          erro:
-            "E-mail do cliente é obrigatório para o pagamento. Faça login com Google ou complete o cadastro.",
+          erro: "Informe um e-mail para o pagamento.",
         },
         400,
       );
@@ -407,17 +392,6 @@ Deno.serve(async (req) => {
     }
 
     let endereco = (pedido.endereco_json || null) as EnderecoSnap | null;
-
-    if ((!endereco?.rua || !endereco?.cep) && pedido.cliente_id) {
-      const { data: endPadrao } = await supabase
-        .from("cliente_enderecos")
-        .select("cep, rua, numero, bairro, cidade, uf, complemento")
-        .eq("cliente_id", pedido.cliente_id)
-        .order("padrao", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (endPadrao) endereco = endPadrao as EnderecoSnap;
-    }
 
     if ((!endereco?.rua || !endereco?.cep) && bodyIn?.endereco) {
       endereco = bodyIn.endereco as EnderecoSnap;
