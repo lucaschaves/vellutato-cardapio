@@ -69,6 +69,9 @@ declare
   v_contados int := 0;
   v_voltas int := 0;
 begin
+  if p_a_partir_de is null then
+    raise exception 'PRAZO_INVALIDO: Informe a data da compra.';
+  end if;
   while v_contados < greatest(p_dias, 1) loop
     v_dia := v_dia + 1;
     v_voltas := v_voltas + 1;

@@ -19,6 +19,8 @@ begin
   end;
 end $$;
 
+select pg_temp.confere(pg_temp.falha($c$select public.proximo_dia_retirada(null, 2)$c$, 'P0001'), 'data nula: PRAZO_INVALIDO');
+
 -- categorias e config
 select pg_temp.confere((select string_agg(nome, ',' order by ordem) = 'Cookietones,Cookies,Panelas' and count(*) = 3 from public.natal_categorias), 'três categorias na ordem');
 select pg_temp.confere((select count(*) = 1 and not bool_or(ativo) and bool_and(dias_uteis_prazo = 2) and bool_and(retirada_ate = '2026-12-24 17:00:00-03') from public.natal_config), 'config única, desligada');

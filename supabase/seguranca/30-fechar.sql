@@ -224,7 +224,7 @@ begin
        'cancelar_pedido_delivery_aguardando','expirar_pedidos_delivery_padrao',
        'caixas_evento_reservadas','calcular_delta_combo_opcao','calcular_disponibilidade_encomenda','calcular_disponibilidade_encomenda_lote',
        'calcular_ramo_encomenda','calcular_taxa_bairro_frete','encomendas_consumidas_no_dia','encomendas_restantes_no_dia','listar_bairros_frete_geojson',
-       'localizar_bairro_frete','loja_aberta_agora','modo_encomenda_por_agendamento','produto_disponivel_ifood','proximo_dia_loja_aberta',
+       'localizar_bairro_frete','loja_aberta_agora','modo_encomenda_por_agendamento','produto_disponivel_ifood','proximo_dia_loja_aberta','proximo_dia_retirada',
        'regra_encomenda_produto','resolver_encomenda_itens','taxa_minima_bairro_frete','validar_agendamento_delivery',
        'validar_horario_funcionamento_loja','validar_retirada_encomenda','eh_admin',
        -- do painel: recusam por dentro quem não é administrador
