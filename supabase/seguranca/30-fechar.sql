@@ -28,7 +28,7 @@ begin
      or to_regprocedure('public.conferir_cupons_checkout(uuid,jsonb,jsonb,uuid)') is null then
     raise exception 'Aplique antes o passo "somar" (10 a 14). Nada foi alterado.';
   end if;
-  for f in select * from (values ('criar_pedido_delivery'), ('criar_pedido_completo'), ('criar_pedido_evento'), ('resgatar_pontos'),
+  for f in select * from (values ('criar_pedido_delivery'), ('criar_pedido_completo'), ('criar_pedido_evento'), ('criar_pedido_natal'), ('resgatar_pontos'),
       ('validar_cupom'), ('validar_desconto_itens'), ('incrementar_uso_cupom'), ('anexar_cupons_pedido'),
       ('salvar_push_subscription'), ('buscar_meus_pedidos')) v (nome) loop
     if (select count(*) from pg_proc where pronamespace = 'public'::regnamespace and proname = f.nome) <> 1 then
@@ -76,7 +76,7 @@ create table fechamento_backup.funcoes as
                   where a.grantee = 0 and a.privilege_type = 'EXECUTE') as publico
     from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname in ('criar_pedido_delivery', 'criar_pedido_completo',
-     'criar_pedido_evento', 'resgatar_pontos', 'validar_cupom', 'validar_desconto_itens', 'incrementar_uso_cupom',
+     'criar_pedido_evento', 'criar_pedido_natal', 'resgatar_pontos', 'validar_cupom', 'validar_desconto_itens', 'incrementar_uso_cupom',
      'anexar_cupons_pedido', 'salvar_push_subscription', 'buscar_meus_pedidos');
 create table fechamento_backup.envelopes as
   select p.proname::text as nome, pg_get_functiondef(p.oid) as definicao from pg_proc p
@@ -220,7 +220,8 @@ begin
      and p.proname <> all (array[
        'abrir_conversa_publica','cupom_retorno_do_pedido','enviar_mensagem_publica','listar_mensagens_publicas','listar_pedidos_publicos',
        'marcar_conversa_lida_cliente','obter_pedido_publico','resumo_conversa_publica',
-       'criar_pedido_completo_publico','criar_pedido_delivery_publico','criar_pedido_evento_publico','salvar_push_pedido_publico','validar_cupom_publico',
+       'criar_pedido_completo_publico','criar_pedido_delivery_publico','criar_pedido_evento_publico','criar_pedido_natal_publico',
+       'salvar_push_pedido_publico','validar_cupom_publico',
        'cancelar_pedido_delivery_aguardando','expirar_pedidos_delivery_padrao',
        'caixas_evento_reservadas','calcular_delta_combo_opcao','calcular_disponibilidade_encomenda','calcular_disponibilidade_encomenda_lote',
        'calcular_ramo_encomenda','calcular_taxa_bairro_frete','encomendas_consumidas_no_dia','encomendas_restantes_no_dia','listar_bairros_frete_geojson',
@@ -238,7 +239,8 @@ begin
      and has_function_privilege('authenticated', p.oid, 'execute')
      and pg_get_function_identity_arguments(p.oid) ~* '(cliente|celular|telefone)'
      and p.proname <> all (array['criar_pedido_delivery','criar_pedido_completo','resgatar_pontos',
-       'criar_pedido_delivery_publico','criar_pedido_completo_publico','criar_pedido_evento_publico','validar_cupom_publico']);
+       'criar_pedido_delivery_publico','criar_pedido_completo_publico','criar_pedido_evento_publico','criar_pedido_natal_publico',
+       'validar_cupom_publico']);
   if v_sobrou is not null then
     raise exception 'Quem tem login executa função com cadastro ou celular: %. Analisar antes de fechar. Nada foi alterado.', v_sobrou;
   end if;

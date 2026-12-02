@@ -14,6 +14,9 @@ insert into public.produtos (id, categoria_id, nome, preco, controlar_estoque, c
   values ('80000000-0000-4000-8000-000000000006', '80000000-0000-4000-8000-000000000001', 'Caixa T', 10, false, true, 0);
 delete from public.loja_horarios;
 insert into public.loja_horarios (dia_semana, aberto, abre, fecha) select d, true, '00:00', '23:59' from generate_series(0, 6) d;
+insert into public.produtos (id, categoria_id, nome, preco, controlar_estoque, colecao_evento)
+  values ('80000000-0000-4000-8000-000000000007', '80000000-0000-4000-8000-000000000001', 'Natal T', 20, false, 'natal');
+update public.natal_config set ativo = true, encerra_em = null, retirada_ate = now() + interval '30 days';
 insert into public.adicionais (id, nome, preco) values ('80000000-0000-4000-8000-000000000003', 'Extra T', 1);
 insert into public.clientes (id, celular, nome) values ('80000000-0000-4000-8000-0000000000aa', '11988880001', 'Olga');
 insert into public.cliente_enderecos (cliente_id, cep, rua, numero, bairro, cidade, uf) values ('80000000-0000-4000-8000-0000000000aa','0','R','1','B','C','SP');
@@ -84,7 +87,8 @@ begin
     $c$select public.salvar_push_subscription('https://x.exemplo.test/1','a','b',null,'80000000-0000-4000-8000-0000000000aa')$c$,
     $c$select public.criar_pedido_delivery('X','11988880001','80000000-0000-4000-8000-0000000000aa',null,0,'x',10,10,'[]','retirada','na_loja',0,10,null,null,null)$c$,
     $c$select public.criar_pedido_completo('X','11988880001','80000000-0000-4000-8000-0000000000aa',null,0,'mesa','x',10,10,'[]')$c$,
-    $c$select public.criar_pedido_evento('X','11988880001','80000000-0000-4000-8000-0000000000aa','X','',current_date,'12:00',50,'x','[]',0,0,0)$c$
+    $c$select public.criar_pedido_evento('X','11988880001','80000000-0000-4000-8000-0000000000aa','X','',current_date,'12:00',50,'x','[]',0,0,0)$c$,
+    $c$select public.criar_pedido_natal('X','11988880001','80000000-0000-4000-8000-0000000000aa','X','',current_date,'12:00',50,'[]')$c$
   ] loop
     perform pg_temp.confere(pg_temp.falha(c, '42501'), quem || ' negado: ' || split_part(c, '(', 1));
   end loop;
@@ -116,6 +120,8 @@ begin
     'retirada', 'na_loja', 0, 10, null, null, null, p_cupons => '[{"cupom_id":"80000000-0000-4000-8000-0000000000c1","desconto":1}]') ? 'pedido_id', 'delivery com cupom');
   perform pg_temp.confere(public.criar_pedido_evento_publico('Tia Evento', '11988880005', 'Tia', '', (now() at time zone 'America/Sao_Paulo')::date + 3,
     '12:00', 50, 'Evento', '[{"produto_id":"80000000-0000-4000-8000-000000000006","quantidade":1,"preco_unitario":10}]', 0, 10, 10) ? 'pedido_id', 'encomenda de evento');
+  perform pg_temp.confere(public.criar_pedido_natal_publico('Ivo Natal', '11988880006', 'Ivo', '', public.proximo_dia_retirada(now(), 2),
+    '12:00', 50, '[{"produto_id":"80000000-0000-4000-8000-000000000007","quantidade":1}]') ? 'pedido_id', 'encomenda de Natal');
   perform pg_temp.confere(public.cancelar_pedido_delivery_aguardando('80000000-0000-4000-8000-0000000000b9'), 'voltar do pagamento cancela o aguardando');
 end $$;
 
@@ -127,7 +133,8 @@ declare
     -- leitura e escrita do cliente sem login, pela chave do pedido ou da conversa
     'abrir_conversa_publica','cupom_retorno_do_pedido','enviar_mensagem_publica','listar_mensagens_publicas','listar_pedidos_publicos',
     'marcar_conversa_lida_cliente','obter_pedido_publico','resumo_conversa_publica',
-    'criar_pedido_completo_publico','criar_pedido_delivery_publico','criar_pedido_evento_publico','salvar_push_pedido_publico','validar_cupom_publico',
+    'criar_pedido_completo_publico','criar_pedido_delivery_publico','criar_pedido_evento_publico','criar_pedido_natal_publico',
+    'salvar_push_pedido_publico','validar_cupom_publico',
     'cancelar_pedido_delivery_aguardando','expirar_pedidos_delivery_padrao',
     -- cardápio, frete, horários e encomendas
     'caixas_evento_reservadas','calcular_delta_combo_opcao','calcular_disponibilidade_encomenda','calcular_disponibilidade_encomenda_lote',

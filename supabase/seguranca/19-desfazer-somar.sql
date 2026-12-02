@@ -26,6 +26,7 @@ declare f regprocedure;
 begin
   for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace
     and p.proname in ('criar_pedido_delivery_publico', 'criar_pedido_completo_publico', 'criar_pedido_evento_publico',
+                      'criar_pedido_natal_publico', -- (migration do Natal) depende de cliente_do_checkout
                       'validar_cupom_publico', 'salvar_push_pedido_publico', 'cliente_do_checkout', 'cadastro_logado',
                       'conferir_cupons_checkout') loop
     execute format('drop function %s', f);

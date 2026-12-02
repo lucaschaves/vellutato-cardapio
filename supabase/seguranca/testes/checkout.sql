@@ -167,10 +167,11 @@ select pg_temp.confere(not exists (
   select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '(_publico|_publica|_publicas|_publicos)$|cupom_retorno_do_pedido'
      and has_function_privilege('anon', p.oid, 'execute') and pg_get_function_identity_arguments(p.oid) ~ 'cliente_id'),
   'funções novas não recebem id de cadastro');
-select pg_temp.confere((select count(*) = 5 from pg_proc p where p.pronamespace = 'public'::regnamespace
-  and p.proname in ('criar_pedido_delivery_publico','criar_pedido_completo_publico','criar_pedido_evento_publico','validar_cupom_publico','salvar_push_pedido_publico')
+select pg_temp.confere((select count(*) = 6 from pg_proc p where p.pronamespace = 'public'::regnamespace
+  and p.proname in ('criar_pedido_delivery_publico','criar_pedido_completo_publico','criar_pedido_evento_publico','criar_pedido_natal_publico',
+                    'validar_cupom_publico','salvar_push_pedido_publico')
   and p.prosecdef and array_to_string(p.proconfig, ',') like '%search_path=public%' and has_function_privilege('anon', p.oid, 'execute')),
-  'as cinco funções de checkout são públicas e com search_path fixo');
+  'as seis funções de checkout são públicas e com search_path fixo');
 select pg_temp.confere(not has_function_privilege('anon', 'public.cliente_do_checkout(text,text,text)', 'execute')
   and not has_function_privilege('authenticated', 'public.cliente_do_checkout(text,text,text)', 'execute'), 'interna negada');
 
