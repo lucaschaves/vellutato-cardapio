@@ -1,5 +1,5 @@
 import { ArrowLeft, ClipboardList, Gift, MessageCircle, PartyPopper, User, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BannerBlackFriday } from "../../components/BannerBlackFriday";
 import { DeliverySacolaBar } from "../../components/DeliverySacolaBar";
@@ -201,6 +201,26 @@ function DeliveryLayoutInner() {
   const natal = useNatalConfig();
   const pedidosAtivos = usePedidosDeliveryAtivosCount();
   const naHome = location.pathname === "/";
+  const raizRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+
+  // Altura real do cabeçalho sticky (1 ou 2 linhas) para quem fica colado nele.
+  // O padrão em CSS (56px / 101px abaixo de sm) evita salto antes da medição.
+  useEffect(() => {
+    const raiz = raizRef.current;
+    const header = headerRef.current;
+    if (!raiz || !header) return;
+    const medir = () =>
+      raiz.style.setProperty(
+        "--delivery-header-h",
+        `${Math.round(header.getBoundingClientRect().height)}px`,
+      );
+    medir();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(medir);
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, []);
   const esconderSacola =
     location.pathname.includes("/checkout") ||
     location.pathname.includes("/eventos") ||
@@ -233,8 +253,11 @@ function DeliveryLayoutInner() {
       : "pb-44"; /* sacola + mínimo + upsell */
 
   return (
-    <div className="min-h-dvh bg-[#f4f4f5] text-zinc-900 flex flex-col">
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200">
+    <div
+      ref={raizRef}
+      className="min-h-dvh bg-[#f4f4f5] text-zinc-900 flex flex-col [--delivery-header-h:101px] sm:[--delivery-header-h:56px]"
+    >
+      <header ref={headerRef} className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200">
         <div className="max-w-3xl mx-auto px-3 min-[400px]:px-4 h-14 flex items-center justify-between gap-2 min-[400px]:gap-3">
           <div className="flex items-center gap-1 min-w-0 flex-1">
             {!naHome && (

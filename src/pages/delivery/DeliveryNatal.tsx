@@ -263,7 +263,7 @@ export function DeliveryNatal() {
           <section
             key={g.categoria.id}
             id={`natal-cat-${g.categoria.id}`}
-            className="space-y-3 scroll-mt-4"
+            className="space-y-3 scroll-mt-[calc(var(--delivery-header-h,56px)+1rem)]"
           >
             <h2 className="text-lg font-black text-red-800 flex items-center gap-1">
               <Gift size={16} className="text-emerald-700" />

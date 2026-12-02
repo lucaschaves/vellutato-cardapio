@@ -55,10 +55,9 @@ Onde as coisas rodam:
    **SQL Editor**: cole e rode cada arquivo, na ordem (podem ser repetidas sem estragar nada).
    Em banco novo (db reset, branch, CI) aplique `seguranca` 10 a 14 **antes** das migrations.
 
-3. **Conferir o banco:** no SQL Editor rode `supabase/seguranca/natal-conferir.sql` (só leitura). Todas as linhas
-   devem sair **OK**. Nesta altura os 13 produtos ainda não existem, então a linha "Produtos de Natal" mostra
-   `FALTA`/`ATENCAO` até o passo 5; todo o resto deve estar **OK**. Qualquer outro **FALTA**: volte ao passo
-   correspondente e não avance.
+3. **Conferir o banco:** no SQL Editor rode `supabase/seguranca/natal-conferir.sql` (só leitura). Antes do seed
+   (passo 5) a linha "Produtos de Natal cadastrados" mostra **ATENCAO** (0 produtos): isso é esperado. Todas as
+   outras linhas devem sair **OK**; qualquer **FALTA**: volte ao passo correspondente e não avance.
 
 4. **Republicar a Edge Function `criar-checkout-asaas`** (alterada no Natal: cobra exatamente o `valor_entrada` do
    banco, 50%):
@@ -92,8 +91,7 @@ Onde as coisas rodam:
 
 6. **Publicar o site por último:** junte a branch `natal` na `main` (leva junto a Etapa 2) e publique como de costume.
    Faça um pedido normal de teste (delivery ou retirada): precisa chegar ao pagamento; se falhar, reveja os passos 1 e 4.
-   Atualize **todos** os totens, tablets e PWAs da loja (recarregar / reabrir o app). Publique logo depois do passo 4:
-   com as funções novas e o site antigo, o "pagar de novo" sem e-mail guardado no aparelho falha.
+   Atualize **todos** os totens, tablets e PWAs da loja (recarregar / reabrir o app).
 
 7. **Conferência final:**
    - [ ] Na home do delivery aparece o card de Natal (e o botão "Natal" no cabeçalho).
