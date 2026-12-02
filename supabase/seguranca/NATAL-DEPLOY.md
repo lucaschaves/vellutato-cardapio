@@ -56,7 +56,9 @@ São quatro, nesta ordem:
 3. `supabase/migrations/20261203120000_natal_somente_pelo_checkout.sql` (impede pedir produto de Natal pelo
    checkout normal do delivery e pelo pedido de Eventos; só a página de Natal grava esses produtos pela internet)
 4. `supabase/migrations/20261203130000_pedido_publico_evento_financeiro.sql` (a página pública do pedido passa a mostrar
-   "entrada paga / falta pagar na retirada"; só recria `obter_pedido_publico` se ela já existir, depois do passo 1)
+   "entrada paga / falta pagar na retirada"; só recria `obter_pedido_publico` se ela já existir, depois do passo 1).
+   O mesmo corpo já está no `10-somar-pedidos.sql`: se o `19-desfazer-somar.sql` um dia for rodado e o 10 reaplicado,
+   nada extra é preciso. Em banco novo (db reset, branch, CI) aplique `seguranca` 10 a 14 **antes** das migrations.
 
 Como aplicar (escolha um):
 

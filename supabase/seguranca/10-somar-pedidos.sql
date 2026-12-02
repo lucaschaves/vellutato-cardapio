@@ -53,6 +53,10 @@ create function public.obter_pedido_publico(p_pedido_id uuid) returns jsonb
 language sql stable security definer set search_path = public as $$
   select public.montar_pedido_publico(p) || jsonb_build_object(
            'endereco_json', case when p.criado_em >= now() - interval '30 days' then p.endereco_json end)
+         || case when p.origem = 'evento' then jsonb_build_object('evento_financeiro', jsonb_build_object(
+              'percentual_entrada', p.evento_json -> 'percentual_entrada',
+              'valor_entrada', p.evento_json -> 'valor_entrada',
+              'valor_restante', p.evento_json -> 'valor_restante')) else '{}'::jsonb end
     from public.pedidos p where p.id = p_pedido_id
 $$;
 

@@ -24,7 +24,6 @@ function numero(v: Numerico): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-const centavos = (v: number) => Math.round(v * 100) / 100;
 
 /**
  * Entrada paga e valor que falta cobrar na retirada.
@@ -37,12 +36,14 @@ export function cobrancaPendenteEvento(
   const f = pedido.evento_json ?? pedido.evento_financeiro;
   if (!f) return null;
   const entrada = numero(f.valor_entrada);
-  let restante = numero(f.valor_restante);
-  if (restante === null) {
-    const total = numero(pedido.total) ?? numero(pedido.valor_total);
-    if (entrada === null || total === null) return null;
-    restante = centavos(total - entrada);
-  }
+  const total = numero(pedido.total) ?? numero(pedido.valor_total);
+  // total - entrada em centavos manda: criar_pedido_evento grava valor_restante por round() próprio,
+  // que pode somar 1 centavo a mais (1,15 -> 0,58 + 0,58). valor_restante só entra sem entrada ou total.
+  const restante =
+    entrada !== null && total !== null
+      ? Math.round(total * 100 - entrada * 100) / 100
+      : numero(f.valor_restante);
+  if (restante === null) return null;
   if (!(restante > 0)) return null;
   return { entrada: entrada ?? 0, restante };
 }

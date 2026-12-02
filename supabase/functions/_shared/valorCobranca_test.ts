@@ -24,6 +24,10 @@ Deno.test("valor_entrada inválido cai para centavos", () => {
   assertEquals(valorCobrancaEvento(ev(16.01, 50, 0)), 8.01);
   assertEquals(valorCobrancaEvento(ev(16.01, 50, 20)), 8.01);
 });
+Deno.test("valor_entrada adulterado (minúsculo) é ignorado", () => {
+  assertEquals(valorCobrancaEvento(ev(100, 50, 0.01)), 50);
+  assertEquals(valorCobrancaEvento(ev(100, 50, 99)), 50);
+});
 Deno.test("100% cobra o total", () => {
   assertEquals(valorCobrancaEvento(ev(16.01, 100, 16.01)), 16.01);
   assertEquals(valorCobrancaEvento(ev(16.01, 100)), 16.01);

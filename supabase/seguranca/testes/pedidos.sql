@@ -11,6 +11,12 @@ select v.id::uuid, 'delivery', 'DELIVERY', '10000000-0000-4000-8000-000000000004
        'entrega', 'pendente', 'pago', 14, '{"rua":"Rua Oculta","numero":"9"}', now() - v.idade
   from (values ('10000000-0000-4000-8000-0000000000b1', interval '2 hours'),
                ('10000000-0000-4000-8000-0000000000b2', interval '31 days')) v (id, idade);
+insert into public.pedidos (id, origem, identificador, cliente_id, cliente_nome, cliente_celular, cpf_nota, modalidade, status,
+    status_pagamento, total, evento_json, criado_em)
+  values ('10000000-0000-4000-8000-0000000000b3', 'evento', 'EVENTO', '10000000-0000-4000-8000-000000000004', 'Carla Segredo',
+    '11955550001', '12345678901', 'retirada', 'pendente', 'sinal', 1.15,
+    '{"colecao":"natal","percentual_entrada":50,"quem_retira":"Pessoa Secreta","data_retirada":"2026-12-20","horario":"10:00","valor_entrada":0.58,"valor_restante":0.57}',
+    now() - interval '1 hour');
 insert into public.pedido_itens (id, pedido_id, produto_id, quantidade, preco_unitario)
   values ('10000000-0000-4000-8000-000000000005', '10000000-0000-4000-8000-0000000000b1', '10000000-0000-4000-8000-000000000002', 1, 14);
 insert into public.pedido_item_adicionais (pedido_item_id, adicional_id, preco_aplicado)
@@ -28,6 +34,7 @@ begin
     'agendado_para','cliente_celular_final','cliente_nome','criado_em','desconto_aplicado','endereco_json',
     'id','identificador','modalidade','origem','pedido_itens','sequencia_pedido','status','status_pagamento','subtotal_itens',
     'taxa_entrega','total','tracking_url','valor_total'], 'chaves exatas do pedido');
+  perform pg_temp.confere(not r ? 'evento_financeiro', 'pedido que não é de evento não ganha chave nova');
   perform pg_temp.confere(r ->> 'cliente_nome' = 'Carla', 'só o primeiro nome');
   perform pg_temp.confere(r ->> 'cliente_celular_final' = '0001', 'só o final do celular');
   perform pg_temp.confere(r -> 'endereco_json' ->> 'rua' = 'Rua Oculta', 'endereço em pedido recente');
@@ -40,6 +47,12 @@ begin
   perform pg_temp.confere(item -> 'produtos' ->> 'nome' = 'Item T', 'produto do item');
   perform pg_temp.confere(item -> 'pedido_item_adicionais' -> 0 -> 'adicionais' ->> 'nome' = 'Extra T', 'adicional do item');
   perform pg_temp.confere(item -> 'pedido_item_combo_escolhas' = '[]'::jsonb, 'combo vazio é lista');
+
+  r := public.obter_pedido_publico('10000000-0000-4000-8000-0000000000b3');
+  perform pg_temp.confere(r -> 'evento_financeiro' = '{"percentual_entrada":50,"valor_entrada":0.58,"valor_restante":0.57}'::jsonb,
+    'evento mostra só os valores da entrada');
+  perform pg_temp.confere(r::text !~ '(quem_retira|Pessoa Secreta|data_retirada|cpf|12345678901|11955550001|Segredo|carla@)',
+    'evento sem quem retira, cpf nem dados pessoais');
 
   r := public.obter_pedido_publico('10000000-0000-4000-8000-0000000000b2');
   perform pg_temp.confere(r -> 'endereco_json' = 'null'::jsonb, 'pedido com mais de 30 dias não mostra endereço');

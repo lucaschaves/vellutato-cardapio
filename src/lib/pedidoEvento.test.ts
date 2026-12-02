@@ -27,6 +27,20 @@ describe("cobrancaPendenteEvento", () => {
     expect(r?.entrada).toBe(8.01);
   });
 
+  it("Eventos: restante = total - entrada, não o valor_restante duplicado (1,15 -> 0,57)", () => {
+    const r = cobrancaPendenteEvento({
+      ...base,
+      total: 1.15,
+      evento_json: { valor_entrada: 0.58, valor_restante: 0.58 },
+    });
+    expect(r).toEqual({ entrada: 0.58, restante: 0.57 });
+  });
+
+  it("usa valor_restante só quando falta entrada ou total", () => {
+    const r = cobrancaPendenteEvento({ origem: "evento", status_pagamento: "sinal", evento_json: { valor_restante: 12 } });
+    expect(r).toEqual({ entrada: 0, restante: 12 });
+  });
+
   it("aceita números como string", () => {
     const r = cobrancaPendenteEvento({
       ...base,

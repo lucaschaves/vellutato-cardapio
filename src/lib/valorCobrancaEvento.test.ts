@@ -22,6 +22,10 @@ describe("valorCobrancaEvento (Asaas x banco)", () => {
     expect(valorCobrancaEvento(ev(16.01, 50, 0))).toBe(8.01);
     expect(valorCobrancaEvento(ev(16.01, 50, 20))).toBe(8.01);
   });
+  it("valor_entrada adulterado (minúsculo) é ignorado", () => {
+    expect(valorCobrancaEvento(ev(100, 50, 0.01))).toBe(50);
+    expect(valorCobrancaEvento(ev(100, 50, 99))).toBe(50);
+  });
   it("100% cobra o total", () => {
     expect(valorCobrancaEvento(ev(16.01, 100, 16.01))).toBe(16.01);
     expect(valorCobrancaEvento(ev(16.01, 100))).toBe(16.01);

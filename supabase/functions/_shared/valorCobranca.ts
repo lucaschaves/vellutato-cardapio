@@ -31,7 +31,13 @@ export function valorCobrancaEvento(pedido: PedidoParaCobranca): number {
 
   const totalCentavos = emCentavos(total);
   const entrada = numero(pedido.evento_json?.valor_entrada);
-  if (entrada !== null && entrada > 0 && entrada <= total) {
+  // confere com a metade esperada (tolerância de 1 centavo): entrada adulterada/minúscula é ignorada
+  if (
+    entrada !== null &&
+    entrada > 0 &&
+    entrada <= total &&
+    Math.abs(emCentavos(entrada) - Math.round(totalCentavos / 2)) <= 1
+  ) {
     return emCentavos(entrada) / 100;
   }
   return Math.round((totalCentavos * pct) / 100) / 100;
