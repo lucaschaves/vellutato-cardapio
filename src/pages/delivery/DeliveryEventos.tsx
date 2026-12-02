@@ -65,7 +65,8 @@ export function DeliveryEventos() {
         .from("produtos")
         .select("*")
         .eq("ativo", true)
-        .eq("canal_evento", true);
+        .eq("canal_evento", true)
+        .eq("colecao_evento", "evento");
       if (error) {
         toast.error("Não foi possível carregar os eventos.");
         setCarregando(false);

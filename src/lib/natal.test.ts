@@ -4,6 +4,7 @@ import {
   encomendasEncerradas,
   limiteRetiradaNatal,
   mensagemErroNatal,
+  natalVisivel,
   proximaRetiradaNatal,
   type HorarioLoja,
   type ProdutoNatal,
@@ -134,5 +135,30 @@ describe("mensagemErroNatal", () => {
   it("entrada que não é Error usa a mensagem padrão", () => {
     expect(mensagemErroNatal("x")).toBe("Não foi possível encomendar.");
     expect(mensagemErroNatal(null)).toBe("Não foi possível encomendar.");
+  });
+});
+
+describe("natalVisivel", () => {
+  const agora = new Date("2026-12-10T12:00:00Z");
+
+  it("false sem configuração", () => {
+    expect(natalVisivel(null, agora)).toBe(false);
+  });
+
+  it("false quando inativo", () => {
+    expect(natalVisivel({ ativo: false, encerra_em: null }, agora)).toBe(false);
+  });
+
+  it("false depois do encerramento", () => {
+    expect(
+      natalVisivel({ ativo: true, encerra_em: "2026-12-10T11:59:00Z" }, agora),
+    ).toBe(false);
+  });
+
+  it("true ativo antes do encerramento ou sem data", () => {
+    expect(
+      natalVisivel({ ativo: true, encerra_em: "2026-12-20T00:00:00Z" }, agora),
+    ).toBe(true);
+    expect(natalVisivel({ ativo: true, encerra_em: null }, agora)).toBe(true);
   });
 });

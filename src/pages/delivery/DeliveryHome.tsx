@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { FaixaBlackFriday } from "../../components/BannerBlackFriday";
+import { CardNatal } from "../../components/CardNatal";
 import { TagMedidaProduto } from "../../components/TagMedidaProduto";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -273,6 +274,7 @@ export function DeliveryHome() {
         const prods = brutos.filter(
           (p) =>
             !(p as { canal_evento?: boolean }).canal_evento &&
+            (p as { colecao_evento?: string }).colecao_evento !== "natal" &&
             !produtoEstaEsgotado(p, mapaDisp[p.id]),
         );
         setProdutos(prods);
@@ -558,6 +560,8 @@ export function DeliveryHome() {
           pedido e agendar um horário de hoje no checkout.
         </div>
       )}
+
+      <CardNatal />
 
       <FaixaBlackFriday className="rounded-2xl" />
 

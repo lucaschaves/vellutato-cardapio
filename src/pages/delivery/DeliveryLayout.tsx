@@ -1,4 +1,4 @@
-import { ArrowLeft, ClipboardList, MessageCircle, PartyPopper, User, X } from "lucide-react";
+import { ArrowLeft, ClipboardList, Gift, MessageCircle, PartyPopper, User, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BannerBlackFriday } from "../../components/BannerBlackFriday";
@@ -6,6 +6,7 @@ import { DeliverySacolaBar } from "../../components/DeliverySacolaBar";
 import { LogoMarca } from "../../components/LogoMarca";
 import { ChatClienteProvider, useChatCliente } from "../../context/ChatClienteContext";
 import { useBlackFriday } from "../../hooks/useBlackFriday";
+import { useNatalConfig } from "../../hooks/useNatalConfig";
 import { usePedidosDeliveryAtivosCount } from "../../hooks/usePedidosDeliveryAtivosCount";
 import { supabase } from "../../lib/supabase";
 import { urlDelivery } from "../../lib/urlDelivery";
@@ -65,6 +66,7 @@ function AvisoEventos() {
       .select("nome, imagem_url")
       .eq("ativo", true)
       .eq("canal_evento", true)
+      .eq("colecao_evento", "evento")
       .order("ordem")
       .limit(1)
       .then(({ data }) => {
@@ -150,11 +152,13 @@ function DeliveryLayoutInner() {
   const location = useLocation();
   const qtd = useCartStore((s) => s.obterQuantidadeTotal());
   const blackFriday = useBlackFriday();
+  const natal = useNatalConfig();
   const pedidosAtivos = usePedidosDeliveryAtivosCount();
   const naHome = location.pathname === "/";
   const esconderSacola =
     location.pathname.includes("/checkout") ||
     location.pathname.includes("/eventos") ||
+    location.pathname.includes("/natal") ||
     location.pathname.includes("/auth") ||
     location.pathname.includes("/item/") ||
     location.pathname.includes("/endereco");
@@ -207,6 +211,20 @@ function DeliveryLayoutInner() {
             </button>
           </div>
           <div className="flex items-center gap-0.5 shrink-0">
+            {natal.visivel && (
+              <Link
+                to={urlDelivery("/natal")}
+                className={`inline-flex items-center gap-1.5 mr-1 h-9 px-2.5 rounded-full text-sm font-bold border ${
+                  location.pathname.includes("/natal")
+                    ? "text-red-900 bg-red-100 border-red-300"
+                    : "text-red-800 bg-red-50 border-red-200 hover:bg-red-100"
+                }`}
+                aria-label="Natal"
+              >
+                <Gift size={16} />
+                Natal
+              </Link>
+            )}
             <Link
               to={urlDelivery("/eventos")}
               className={`inline-flex items-center gap-1.5 mr-1 h-9 px-2.5 rounded-full text-sm font-bold border ${

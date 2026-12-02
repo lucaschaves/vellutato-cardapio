@@ -97,3 +97,12 @@ export function mensagemErroNatal(erro: unknown): string {
   }
   return erro.message.replace(/^[A-Z][A-Z0-9_]*:\s*/, "");
 }
+
+/** Natal aparece (card, botão) só com a campanha ativa e dentro do prazo. */
+export function natalVisivel(
+  config: { ativo: boolean; encerra_em: string | null } | null,
+  agora: Date,
+): boolean {
+  if (!config || !config.ativo) return false;
+  return !encomendasEncerradas(agora, config.encerra_em);
+}
