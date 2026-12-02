@@ -60,6 +60,8 @@ import { DeliveryConta } from "../pages/delivery/DeliveryConta";
 import { DeliveryEndereco } from "../pages/delivery/DeliveryEndereco";
 import { DeliveryEventos } from "../pages/delivery/DeliveryEventos";
 import { DeliveryEventosCheckout } from "../pages/delivery/DeliveryEventosCheckout";
+import { DeliveryNatal } from "../pages/delivery/DeliveryNatal";
+import { DeliveryNatalCheckout } from "../pages/delivery/DeliveryNatalCheckout";
 import { DeliveryHome } from "../pages/delivery/DeliveryHome";
 import { DeliveryItem } from "../pages/delivery/DeliveryItem";
 import { DeliveryLayout } from "../pages/delivery/DeliveryLayout";
@@ -163,6 +165,8 @@ const router = createBrowserRouter([
       { path: "checkout", element: <DeliveryCheckout /> },
       { path: "eventos", element: <DeliveryEventos /> },
       { path: "eventos/checkout", element: <DeliveryEventosCheckout /> },
+      { path: "natal", element: <DeliveryNatal /> },
+      { path: "natal/checkout", element: <DeliveryNatalCheckout /> },
       { path: "conta", element: <DeliveryConta /> },
       { path: "pedidos", element: <DeliveryPedidos /> },
       { path: "pedido/:id", element: <DeliveryPedido /> },
