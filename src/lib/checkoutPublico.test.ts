@@ -8,7 +8,7 @@ vi.mock("./errosCliente", () => ({
   },
 }));
 
-import { criarPedidoCompletoPublico, criarPedidoDeliveryPublico, criarPedidoEventoPublico } from "./checkoutPublico";
+import { criarPedidoCompletoPublico, criarPedidoDeliveryPublico, criarPedidoEventoPublico, criarPedidoNatalPublico } from "./checkoutPublico";
 import { revalidarCuponsAplicados, validarCupom, type CupomValidado } from "./cupons";
 
 const cupom = (n: number): CupomValidado => ({
@@ -69,11 +69,21 @@ describe("criar pedido sem id de cadastro", () => {
     expect(ultima()).toEqual(["criar_pedido_evento_publico", { p_cliente_nome: "Ana Teste" }]);
   });
 
+  it("natal chama o RPC próprio sem id de cadastro", async () => {
+    banco.rpc.mockResolvedValue({ data: { pedido_id: "p3", total: 30, valor_entrada: 15 }, error: null });
+    const r = await criarPedidoNatalPublico({ p_cliente_nome: "Ana Teste" });
+    expect(r).toEqual({ pedido_id: "p3", total: 30, valor_entrada: 15 });
+    const [funcao, args] = ultima();
+    expect(funcao).toBe("criar_pedido_natal_publico");
+    expect(args).not.toHaveProperty("p_cliente_id");
+  });
+
   it("erro do banco é tratado como hoje", async () => {
     banco.rpc.mockResolvedValue({ data: null, error: { message: "LOJA_FECHADA: fechada" } });
     await expect(criarPedidoDeliveryPublico(delivery)).rejects.toThrow("LOJA_FECHADA");
     await expect(criarPedidoCompletoPublico({ ...base, origem: "balcao" })).rejects.toThrow("LOJA_FECHADA");
     await expect(criarPedidoEventoPublico({})).rejects.toThrow("LOJA_FECHADA");
+    await expect(criarPedidoNatalPublico({})).rejects.toThrow("LOJA_FECHADA");
   });
 });
 

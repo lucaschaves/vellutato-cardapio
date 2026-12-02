@@ -3,6 +3,7 @@ import {
   agruparPorCategoria,
   encomendasEncerradas,
   limiteRetiradaNatal,
+  mensagemErroNatal,
   proximaRetiradaNatal,
   type HorarioLoja,
   type ProdutoNatal,
@@ -116,5 +117,22 @@ describe("agruparPorCategoria", () => {
     );
     expect(grupos.map((g) => g.categoria.id)).toEqual(["c1", "c2"]);
     expect(grupos[1].produtos.map((x) => x.id)).toEqual(["a", "c"]);
+  });
+});
+
+describe("mensagemErroNatal", () => {
+  it("remove o código do servidor", () => {
+    expect(
+      mensagemErroNatal(new Error("PRAZO_INVALIDO: Escolha outra data.")),
+    ).toBe("Escolha outra data.");
+  });
+
+  it("mensagem sem código volta como está", () => {
+    expect(mensagemErroNatal(new Error("Falha de rede"))).toBe("Falha de rede");
+  });
+
+  it("entrada que não é Error usa a mensagem padrão", () => {
+    expect(mensagemErroNatal("x")).toBe("Não foi possível encomendar.");
+    expect(mensagemErroNatal(null)).toBe("Não foi possível encomendar.");
   });
 });

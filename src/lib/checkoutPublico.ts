@@ -17,6 +17,8 @@ export interface PedidoCriado {
 export interface EventoCriado {
   pedido_id?: string;
   avisos?: string[];
+  total?: number;
+  valor_entrada?: number;
 }
 
 async function criar<T>(
@@ -97,4 +99,9 @@ export function criarPedidoCompletoPublico(
 /** Encomenda de evento: os parâmetros são os da função, sem `p_cliente_id`. */
 export function criarPedidoEventoPublico(args: Record<string, unknown>): Promise<EventoCriado> {
   return criar("criar_pedido_evento_publico", args, { origem: "evento" });
+}
+
+/** Encomenda de Natal: preço e total são calculados no banco; nada de valores vindos do cliente. */
+export function criarPedidoNatalPublico(args: Record<string, unknown>): Promise<EventoCriado> {
+  return criar("criar_pedido_natal_publico", args, { origem: "evento" });
 }

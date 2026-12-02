@@ -89,3 +89,11 @@ export function agruparPorCategoria(
     }))
     .filter((g) => g.produtos.length > 0);
 }
+
+/** Tira o prefixo `CODIGO: ` das mensagens do banco para mostrar ao cliente. */
+export function mensagemErroNatal(erro: unknown): string {
+  if (!(erro instanceof Error) || !erro.message) {
+    return "Não foi possível encomendar.";
+  }
+  return erro.message.replace(/^[A-Z][A-Z0-9_]*:\s*/, "");
+}
