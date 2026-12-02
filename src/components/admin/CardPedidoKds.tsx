@@ -80,6 +80,7 @@ export interface PedidoKds {
   voa_order_id?: string | null;
   tracking_url?: string | null;
   endereco_json?: EnderecoPedidoKds | null;
+  evento_json?: { colecao?: string } | null;
   pedido_itens: ItemPedidoKds[];
 }
 
@@ -180,7 +181,7 @@ function TagsPedidoKds({ pedido }: { pedido: PedidoKds }) {
         key="evento"
         className="shrink-0 text-[0.625rem] font-black uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-100 text-amber-900"
       >
-        Evento
+        {pedido.evento_json?.colecao === "natal" ? "Natal" : "Evento"}
       </span>,
     );
   }

@@ -95,6 +95,9 @@ export function GerenciamentoCatalogo() {
   const produtoEditandoId = searchParams.get("editar");
 
   const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [categoriasNatal, setCategoriasNatal] = useState<
+    Array<{ id: string; nome: string }>
+  >([]);
   const [salvando, setSalvando] = useState(false);
   const [carregandoProduto, setCarregandoProduto] = useState(false);
 
@@ -168,6 +171,56 @@ export function GerenciamentoCatalogo() {
     }
     carregarCategorias();
   }, [produtoEditandoId]);
+
+  useEffect(() => {
+    async function carregarCategoriasNatal() {
+      const { data, error } = await supabase
+        .from("natal_categorias")
+        .select("id, nome")
+        .order("ordem");
+      if (error) {
+        console.error(
+          "[ERRO - CATÁLOGO] Falha ao carregar categorias de Natal:",
+          error.message,
+        );
+        toast.error("Não foi possível carregar as categorias de Natal.");
+      } else {
+        setCategoriasNatal(data || []);
+      }
+    }
+    void carregarCategoriasNatal();
+  }, []);
+
+  // Produtos de Natal usam a categoria "natal" do cardápio (categoria_id é
+  // NOT NULL); cria a linha se o seed ainda não existir.
+  const obterCategoriaNatalId = async (): Promise<string> => {
+    const { data: existente, error } = await supabase
+      .from("categorias")
+      .select("id")
+      .eq("slug", "natal")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (existente?.id) return existente.id;
+
+    const { data: ultima } = await supabase
+      .from("categorias")
+      .select("ordem")
+      .order("ordem", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const { data: criada, error: erroInsert } = await supabase
+      .from("categorias")
+      .insert({
+        nome: "Natal",
+        slug: "natal",
+        ordem: typeof ultima?.ordem === "number" ? ultima.ordem + 1 : 1,
+        black_friday: false,
+      })
+      .select("id")
+      .single();
+    if (erroInsert) throw new Error(erroInsert.message);
+    return criada.id;
+  };
 
   useEffect(() => {
     async function carregarFichas() {
@@ -439,7 +492,14 @@ export function GerenciamentoCatalogo() {
         medidaUnidadeDb = medidaUnidade;
       }
 
-      if (evento.canal) {
+      const produtoNatal = evento.canal && evento.colecao === "natal";
+      if (produtoNatal && !evento.categoriaNatalId) {
+        toast.error("Selecione a categoria de Natal do produto.");
+        setSalvando(false);
+        return;
+      }
+
+      if (evento.canal && !produtoNatal) {
         const cfg = formEventoParaPayload(evento);
         if (!cfg.evento_sabores.length) {
           toast.error("Informe ao menos um sabor na caixa de evento.");
@@ -454,6 +514,9 @@ export function GerenciamentoCatalogo() {
       }
 
       const produtoEvento = evento.canal;
+      const categoriaIdFinal = produtoNatal
+        ? await obterCategoriaNatalId()
+        : categoriaId;
       const payload = {
         nome,
         descricao,
@@ -465,7 +528,7 @@ export function GerenciamentoCatalogo() {
           ? false
           : emPromocao && precoPromoNumerico != null,
         destaque: produtoEvento ? false : destaque,
-        categoria_id: categoriaId,
+        categoria_id: categoriaIdFinal,
         imagem_url: imagemUrl,
         video_url: videoUrl,
         controlar_estoque: produtoEvento
@@ -536,7 +599,7 @@ export function GerenciamentoCatalogo() {
         const { data: maxOrdemRow } = await supabase
           .from("produtos")
           .select("ordem")
-          .eq("categoria_id", categoriaId)
+          .eq("categoria_id", categoriaIdFinal)
           .order("ordem", { ascending: false })
           .limit(1)
           .maybeSingle();
@@ -629,6 +692,7 @@ export function GerenciamentoCatalogo() {
         <div className="space-y-5">
           <CamposProdutoEvento
             valor={evento}
+            categoriasNatal={categoriasNatal}
             onChange={(proximo) => {
               setEvento(proximo);
               if (proximo.canal) {
@@ -689,7 +753,9 @@ export function GerenciamentoCatalogo() {
 
           <div>
             <label className="block text-sm font-medium mb-1 dark:text-gray-300">
-              {evento.canal ? "Nome da caixa" : "Nome do Produto"}
+              {evento.canal && evento.colecao === "evento"
+                ? "Nome da caixa"
+                : "Nome do Produto"}
             </label>
             <input
               required
@@ -715,7 +781,9 @@ export function GerenciamentoCatalogo() {
             />
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {evento.canal
-                ? "Texto curto que aparece na vitrine de eventos."
+                ? evento.colecao === "natal"
+                  ? "Texto curto que aparece na página de Natal."
+                  : "Texto curto que aparece na vitrine de eventos."
                 : <>Use <span className="font-bold">#</span> para quebrar a linha na
               exibição do cardápio.</>}
             </p>
@@ -724,7 +792,7 @@ export function GerenciamentoCatalogo() {
           {evento.canal ? (
             <div>
               <label className="block text-sm font-medium mb-1 dark:text-gray-300">
-                Preço da caixa (R$)
+                {evento.colecao === "natal" ? "Preço (R$)" : "Preço da caixa (R$)"}
               </label>
               <input
                 required
@@ -787,6 +855,7 @@ export function GerenciamentoCatalogo() {
           </div>
           )}
 
+          {!(evento.canal && evento.colecao === "natal") && (
           <div>
             <label className="block text-sm font-medium mb-1 dark:text-gray-300">
               Categoria
@@ -803,6 +872,7 @@ export function GerenciamentoCatalogo() {
               ))}
             </select>
           </div>
+          )}
 
           {!evento.canal && (
           <div>
