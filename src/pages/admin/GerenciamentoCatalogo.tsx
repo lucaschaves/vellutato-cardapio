@@ -134,6 +134,8 @@ export function GerenciamentoCatalogo() {
   );
   const [encomendaProgramada, setEncomendaProgramada] = useState(false);
   const [evento, setEvento] = useState<FormEventoProduto>(FORM_EVENTO_VAZIO);
+  // Produto editado é de Natal no banco: só então o payload mexe nas colunas de Natal.
+  const [eraNatal, setEraNatal] = useState(false);
   const [encomendaTemplateId, setEncomendaTemplateId] = useState("");
   const [estoqueProntoHoje, setEstoqueProntoHoje] = useState("0");
   const [personalizarRegrasProduto, setPersonalizarRegrasProduto] =
@@ -180,11 +182,18 @@ export function GerenciamentoCatalogo() {
         .select("id, nome")
         .order("ordem");
       if (error) {
+        // Tabela ainda não criada (site publicado antes da migration): segue sem categorias, sem alarde.
+        const tabelaAusente =
+          error.code === "42P01" ||
+          error.code === "PGRST205" ||
+          /natal_categorias/i.test(error.message);
         console.error(
           "[ERRO - CATÁLOGO] Falha ao carregar categorias de Natal:",
           error.message,
         );
-        toast.error("Não foi possível carregar as categorias de Natal.");
+        if (!tabelaAusente) {
+          toast.error("Não foi possível carregar as categorias de Natal.");
+        }
       } else {
         setCategoriasNatal(data || []);
       }
@@ -316,6 +325,9 @@ export function GerenciamentoCatalogo() {
         setFichaEmbLevar(data.ficha_embalagem_levar_rapido_id ?? "");
         setEncomendaProgramada(Boolean(data.encomenda_programada));
         setEvento(formEventoDeProduto(data));
+        setEraNatal(
+          (data as { colecao_evento?: string | null }).colecao_evento === "natal",
+        );
         setEncomendaTemplateId(
           data.encomenda_template_id ?? TEMPLATE_ENCOMENDA_PADRAO_ID,
         );
@@ -367,6 +379,7 @@ export function GerenciamentoCatalogo() {
     setMedidaUnidade("");
     setEncomendaProgramada(false);
     setEvento(FORM_EVENTO_VAZIO);
+    setEraNatal(false);
     setEncomendaTemplateId(TEMPLATE_ENCOMENDA_PADRAO_ID);
     setEstoqueProntoHoje("0");
     setPersonalizarRegrasProduto(false);
@@ -563,7 +576,7 @@ export function GerenciamentoCatalogo() {
           : tipo === "simples" && encomendaProgramada
             ? templateIdEfetivo(encomendaTemplateId)
             : null,
-        ...formEventoParaPayload(evento),
+        ...formEventoParaPayload(evento, { eraNatal }),
       };
 
       let produtoIdSalvo = produtoEditandoId;

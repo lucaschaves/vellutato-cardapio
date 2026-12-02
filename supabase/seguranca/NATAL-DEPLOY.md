@@ -14,129 +14,96 @@ Onde as coisas rodam:
 
 ---
 
-## Por que a ordem importa
+## Ordem recomendada (siga os números; se um passo der erro, **pare**)
 
-1. **O Natal foi feito em cima da Etapa 2 de segurança (`seguranca/etapa2`), que ainda não está na `main`.**
-   Juntar o Natal na `main` publica junto o site novo da Etapa 2. Esse site faz os pedidos pelas funções novas
-   (`criar_pedido_delivery_publico`, `criar_pedido_completo_publico`, `criar_pedido_evento_publico`...). Se o site
-   for ao ar **antes** dos scripts 10 a 14 e das Edge Functions, **todo checkout para de funcionar**.
-2. O pedido de Natal pela internet (`criar_pedido_natal_publico`) usa `cliente_do_checkout`, que só existe depois do
-   `14-somar-checkout.sql`. Por isso as migrations do Natal vêm **depois** do 14.
-3. As migrations do Natal precisam estar no banco **antes** do site novo: a tela `/eventos` passa a filtrar pela
-   coluna `colecao_evento`; sem ela, `/eventos` dá erro 400.
+> **Segurança da ordem:** o site agora é tolerante. Se for publicado **antes** das migrations do Natal, nada quebra:
+> `/eventos` e o aviso de Eventos repetem a consulta sem a coluna nova, o admin salva produto normal sem enviar
+> campos de Natal, e o Natal simplesmente **fica escondido**. Mesmo assim, a ordem abaixo é a recomendada.
+> Já a **Etapa 2** (passo 1) continua obrigatória **antes** do site: o site novo faz os pedidos pelas funções dela, e
+> sem os scripts 10 a 14 e as Edge Functions **todo checkout para de funcionar**.
 
----
+0. **Antes de começar:** escolha um horário de pouco movimento; faça um **backup** (painel do Supabase → Database →
+   Backups) e confira que terminou. A **etapa 1** (`01-contencao.sql`) já deve estar na produção (os scripts 10 a 13
+   param com "Aplique antes a etapa 1" se não estiver).
 
-## Passo 0 — Antes de começar
+1. **Etapa 2 primeiro** (o Natal foi feito em cima dela e a `main` ainda não a tem; juntar o Natal publica junto o site
+   da Etapa 2).
+   1. SQL Editor, **um arquivo por vez**: `supabase/seguranca/10-somar-pedidos.sql`, `11-somar-conta.sql`,
+      `12-somar-chat.sql`, `13-somar-cupons.sql`, `14-somar-checkout.sql`. Só somam; o site atual continua
+      funcionando. "já existem. Nada foi alterado" = já aplicado, siga.
+   2. Edge Functions (Terminal; veja `supabase/seguranca/revisao-functions.md` e `supabase/functions/README.md`):
+      cadastre antes o `WHATSAPP_APP_SECRET` (a `webhook-whatsapp` recusa tudo sem ele); confira no painel que
+      "Verify JWT" está ligado em `notificar-status-pedido`, `voa-enviar-pedido` e `ifood-admin`; publique:
 
-1. Escolha um horário com a loja fechada ou com pouco movimento.
-2. Faça um **backup** do banco (painel do Supabase → Database → Backups) e confira que ele terminou.
-3. A **etapa 1** de segurança (`01-contencao.sql`) já deve estar na produção. Os scripts 10 a 13 conferem isso
-   sozinhos e param com a mensagem "Aplique antes a etapa 1" se não estiver.
+      ```bash
+      npx supabase functions deploy confirmar-pagamento-asaas --project-ref uhaapfxdxivmwhvnuyie
+      npx supabase functions deploy notificar-status-pedido --project-ref uhaapfxdxivmwhvnuyie
+      npx supabase functions deploy webhook-whatsapp --project-ref uhaapfxdxivmwhvnuyie
+      ```
 
-## Passo 1 — Etapa 2, parte "somar" (SQL Editor)
+      (a `criar-checkout-asaas` é republicada no passo 4, depois das migrations.)
 
-Rode **um arquivo por vez, nesta ordem**:
+2. **As 4 migrations do Natal, nesta ordem** (as quatro que existem em `supabase/migrations`):
+   1. `20261203100000_natal_estrutura.sql` (categorias, configuração, prazo de retirada)
+   2. `20261203110000_natal_pedido.sql` (criação do pedido de Natal; precisa do 1 e do `14-somar-checkout.sql`)
+   3. `20261203120000_natal_somente_pelo_checkout.sql` (checkout normal e pedido de Eventos recusam produto de Natal)
+   4. `20261203130000_pedido_publico_evento_financeiro.sql` (página pública do pedido mostra "entrada paga / falta
+      pagar na retirada"; só recria `obter_pedido_publico` se ela já existir, por isso vem depois do passo 1)
 
-1. `supabase/seguranca/10-somar-pedidos.sql`
-2. `supabase/seguranca/11-somar-conta.sql`
-3. `supabase/seguranca/12-somar-chat.sql`
-4. `supabase/seguranca/13-somar-cupons.sql`
-5. `supabase/seguranca/14-somar-checkout.sql`
+   Como aplicar (um dos dois): **Terminal**: `npx supabase migration list`, confira que as pendentes são só essas
+   quatro, então `npm run db` (`supabase db push`); se aparecer pendente que você não reconhece, **pare**.
+   **SQL Editor**: cole e rode cada arquivo, na ordem (podem ser repetidas sem estragar nada).
+   Em banco novo (db reset, branch, CI) aplique `seguranca` 10 a 14 **antes** das migrations.
 
-Esses arquivos **só somam** (não tiram nada). O site atual continua funcionando depois deles.
-Se algum disser "já existem. Nada foi alterado", aquele já tinha sido aplicado: siga para o próximo.
+3. **Conferir o banco:** no SQL Editor rode `supabase/seguranca/natal-conferir.sql` (só leitura). Todas as linhas
+   devem sair **OK**. Nesta altura os 13 produtos ainda não existem, então a linha "Produtos de Natal" mostra
+   `FALTA`/`ATENCAO` até o passo 5; todo o resto deve estar **OK**. Qualquer outro **FALTA**: volte ao passo
+   correspondente e não avance.
 
-## Passo 2 — Migrations do Natal
-
-São quatro, nesta ordem:
-
-1. `supabase/migrations/20261203100000_natal_estrutura.sql` (categorias, configuração, prazo de retirada)
-2. `supabase/migrations/20261203110000_natal_pedido.sql` (criação do pedido de Natal; precisa do passo 1)
-3. `supabase/migrations/20261203120000_natal_somente_pelo_checkout.sql` (impede pedir produto de Natal pelo
-   checkout normal do delivery e pelo pedido de Eventos; só a página de Natal grava esses produtos pela internet)
-4. `supabase/migrations/20261203130000_pedido_publico_evento_financeiro.sql` (a página pública do pedido passa a mostrar
-   "entrada paga / falta pagar na retirada"; só recria `obter_pedido_publico` se ela já existir, depois do passo 1).
-   O mesmo corpo já está no `10-somar-pedidos.sql`: se o `19-desfazer-somar.sql` um dia for rodado e o 10 reaplicado,
-   nada extra é preciso. Em banco novo (db reset, branch, CI) aplique `seguranca` 10 a 14 **antes** das migrations.
-
-Como aplicar (escolha um):
-
-- **Terminal**: `npx supabase migration list` e confira que as pendentes são só essas quatro. Então `npm run db`
-  (que é `supabase db push`). Se aparecerem outras pendentes que você não reconhece, **pare** e não rode o push.
-- **SQL Editor**: cole e rode cada arquivo, na ordem acima. (Elas podem ser rodadas de novo sem estragar nada.)
-
-Confira no SQL Editor:
-
-```sql
-select to_regprocedure('public.criar_pedido_natal_publico(text,text,text,text,date,text,integer,jsonb,text)') is not null as natal_ok,
-       (select count(*) from public.natal_categorias) as categorias,  -- 3
-       (select ativo from public.natal_config) as ativo;               -- false (ainda desligado)
-```
-
-## Passo 3 — Edge Functions (Terminal)
-
-Veja `supabase/seguranca/revisao-functions.md` ("Antes de publicar") e `supabase/functions/README.md`.
-
-1. **Antes** de publicar a `webhook-whatsapp`: cadastre o `WHATSAPP_APP_SECRET` (o "App Secret" do app da Meta).
-   Sem ele, ela recusa todas as mensagens recebidas.
-2. No painel do Supabase, confira que **"Verify JWT" está ligado** em `notificar-status-pedido`,
-   `voa-enviar-pedido` e `ifood-admin` (como no `supabase/config.toml`).
-3. Publique as funções alteradas pela Etapa 2 (com os mesmos `verify_jwt` do `config.toml`):
+4. **Republicar a Edge Function `criar-checkout-asaas`** (alterada no Natal: cobra exatamente o `valor_entrada` do
+   banco, 50%):
 
    ```bash
-   npx supabase functions deploy criar-checkout-asaas --project-ref uhaapfxdxivmwhvnuyie   # alterada no Natal: cobra exatamente o valor_entrada do banco (50%); precisa ser republicada
-   npx supabase functions deploy confirmar-pagamento-asaas --project-ref uhaapfxdxivmwhvnuyie
-   npx supabase functions deploy notificar-status-pedido --project-ref uhaapfxdxivmwhvnuyie
-   npx supabase functions deploy webhook-whatsapp --project-ref uhaapfxdxivmwhvnuyie
+   npx supabase functions deploy criar-checkout-asaas --project-ref uhaapfxdxivmwhvnuyie
    ```
 
-4. Publique o site (passo 4) **logo em seguida**: com as funções novas e o site antigo, o "pagar de novo" sem e-mail
-   guardado no aparelho falha.
+5. **Preparar o Natal (uma vez só):**
+   1. **Seed:** no SQL Editor rode `supabase/seeds/natal_produtos.sql` (categoria "Natal" + 13 produtos com preço,
+      descrição e peso). **Uma vez só**: rodar de novo depois de renomear um produto no admin recria o nome antigo.
+      Rode o `natal-conferir.sql` de novo: agora **tudo OK** (13 produtos, 3 categorias).
+   2. **Recheios dos cookies lembrança:** ligue os adicionais de recheio aos dois produtos "Cookie lembrança
+      tradicional saquinho" e "Cookie lembrança tradicional caixa", pelo admin (`/admin/estoque`) ou pelo SQL Editor:
 
-## Passo 4 — Site
+      ```sql
+      -- 1) veja os ids dos recheios
+      select id, nome, preco, disponivel from public.adicionais order by nome;
+      -- 2) troque os ids abaixo pelos recheios escolhidos e rode
+      insert into public.produto_adicionais (produto_id, adicional_id)
+      select p.id, a.id
+        from public.produtos p
+        join public.adicionais a on a.id in ('ID-DO-RECHEIO-1', 'ID-DO-RECHEIO-2')
+       where p.colecao_evento = 'natal' and p.nome like 'Cookie lembrança%'
+         and not exists (select 1 from public.produto_adicionais x where x.produto_id = p.id and x.adicional_id = a.id);
+      ```
 
-1. Junte a branch `natal` na `main` (isso leva junto a Etapa 2) e publique o site como você já faz.
-2. Abra o site no celular e no computador e faça um pedido normal de teste (delivery ou retirada): ele precisa
-   chegar até o pagamento. Se o checkout falhar, confira se os passos 1 e 3 foram feitos.
-3. Atualize **todos** os totens, tablets e PWAs da loja (recarregar a página / reabrir o app).
+   3. **Fotos:** no admin abra cada um dos 13 produtos de Natal, envie a foto e salve (o admin exige foto). Confira que
+      "Medida (peso / volume)" continua preenchida (300 g, 90 g, 1,6 kg).
+   4. **Ligar:** em `/admin/natal` marque **ativo** e escolha **encerra_em**. De fábrica o Natal vem **desligado**.
 
-## Passo 5 — Preparar o Natal
+6. **Publicar o site por último:** junte a branch `natal` na `main` (leva junto a Etapa 2) e publique como de costume.
+   Faça um pedido normal de teste (delivery ou retirada): precisa chegar ao pagamento; se falhar, reveja os passos 1 e 4.
+   Atualize **todos** os totens, tablets e PWAs da loja (recarregar / reabrir o app). Publique logo depois do passo 4:
+   com as funções novas e o site antigo, o "pagar de novo" sem e-mail guardado no aparelho falha.
 
-1. **Produtos (uma vez só)**: no SQL Editor, rode `supabase/seeds/natal_produtos.sql`. Ele cria a categoria "Natal"
-   e os 13 produtos com preço, descrição e peso. **Rode uma vez só**: se depois você renomear um produto no admin e
-   rodar de novo, ele cria o produto com o nome antigo outra vez.
-2. **Recheios dos cookies lembrança**: ligue os adicionais de recheio que já existem aos dois produtos
-   "Cookie lembrança tradicional saquinho" e "Cookie lembrança tradicional caixa". Pelo admin
-   (`/admin/estoque`, adicionais do produto) ou pelo SQL Editor:
-
-   ```sql
-   -- 1) veja os ids dos recheios
-   select id, nome, preco, disponivel from public.adicionais order by nome;
-   -- 2) troque os ids abaixo pelos recheios escolhidos e rode
-   insert into public.produto_adicionais (produto_id, adicional_id)
-   select p.id, a.id
-     from public.produtos p
-     join public.adicionais a on a.id in ('ID-DO-RECHEIO-1', 'ID-DO-RECHEIO-2')
-    where p.colecao_evento = 'natal' and p.nome like 'Cookie lembrança%'
-      and not exists (select 1 from public.produto_adicionais x where x.produto_id = p.id and x.adicional_id = a.id);
-   ```
-
-3. **Fotos**: no admin, abra cada um dos 13 produtos de Natal, envie a foto e salve. O admin exige foto para salvar.
-   Confira que o campo "Medida (peso / volume)" continua preenchido (300 g, 90 g, 1,6 kg).
-4. **Ligar**: em `/admin/natal`, marque **ativo** e escolha a data de **encerramento** (`encerra_em`). O Natal vem
-   **desligado** de fábrica.
-
-## Passo 6 — Conferência
-
-- [ ] Na home do delivery aparece o card de Natal (e o botão "Natal" no cabeçalho).
-- [ ] `/natal` mostra os 13 produtos, nas 3 categorias, cada um com o peso.
-- [ ] Um pedido de teste de Natal com **50%** chega ao Asaas e, antes de pagar, aparece como
-      **aguardando_pagamento** (no admin ou no SQL Editor: `select status, status_pagamento, total from pedidos order by criado_em desc limit 1;`).
-      Cancele/apague o pedido de teste depois, como você faz com outros testes.
-- [ ] Abrir `/item/<id de um produto de Natal>` leva para `/natal` (não dá para pedir pelo checkout normal).
-- [ ] `/eventos` abre normalmente e **não** mostra produtos de Natal.
-- [ ] Ao passar da data de encerramento (ou desmarcar **ativo**), o card e o botão de Natal somem.
+7. **Conferência final:**
+   - [ ] Na home do delivery aparece o card de Natal (e o botão "Natal" no cabeçalho).
+   - [ ] `/natal` mostra os 13 produtos, nas 3 categorias, cada um com o peso.
+   - [ ] Um pedido de teste de Natal com **50%** chega ao Asaas e, antes de pagar, aparece como
+         **aguardando_pagamento** (`select status, status_pagamento, total from pedidos order by criado_em desc limit 1;`).
+         Cancele/apague o pedido de teste depois, como nos outros testes.
+   - [ ] Abrir `/item/<id de um produto de Natal>` leva para `/natal` (não dá para pedir pelo checkout normal).
+   - [ ] `/eventos` abre normalmente e **não** mostra produtos de Natal.
+   - [ ] Ao passar da data de encerramento (ou desmarcar **ativo**), o card e o botão de Natal somem.
 
 ---
 
@@ -164,7 +131,6 @@ O fechamento **não faz parte** do lançamento do Natal. Siga as instruções no
   no máximo 1, é preciso ajustar.
 - **Data de retirada**: se a primeira data possível já for depois de 24/12, o campo de data fica sem mensagem
   explicando.
-- **Telas muito estreitas (320px)**: o nome da loja no cabeçalho aparece cortado.
 - **Produto de Natal fora da página de Natal**: o banco recusa produto de Natal no checkout do delivery e no pedido
   de Eventos (`criar_pedido_evento`), que não conferem encerramento, prazo nem o limite de 24/12 e confiam no preço
   enviado. Balcão, mesa, totem e iFood seguem livres (a equipe pode vender a sobra no balcão no mesmo dia).

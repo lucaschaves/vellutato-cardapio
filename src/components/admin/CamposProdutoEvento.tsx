@@ -240,7 +240,15 @@ export function CamposProdutoEvento({
   );
 }
 
-export function formEventoParaPayload(form: FormEventoProduto) {
+/**
+ * `eraNatal`: o produto editado hoje é de Natal no banco. Só Natal (ou a saída
+ * do Natal) envia `colecao_evento`/`natal_categoria_id`; assim salvar produto
+ * comum ou de Eventos continua funcionando antes das migrations do Natal.
+ */
+export function formEventoParaPayload(
+  form: FormEventoProduto,
+  opcoes: { eraNatal?: boolean } = {},
+) {
   if (form.colecao === "natal") {
     // Produto de Natal: sem caixa/sabores. canal_evento = true é o que o
     // isola da home normal; os demais campos evento_* ficam nos padrões.
@@ -273,10 +281,15 @@ export function formEventoParaPayload(form: FormEventoProduto) {
     }))
     .filter((f) => f.valor > 0);
   const limite = form.limite.trim();
+  const limpaNatal = opcoes.eraNatal
+    ? {
+        colecao_evento: "evento" as ColecaoEvento,
+        natal_categoria_id: null as string | null,
+      }
+    : {};
   return {
+    ...limpaNatal,
     canal_evento: form.canal,
-    colecao_evento: "evento" as ColecaoEvento,
-    natal_categoria_id: null as string | null,
     evento_unidades_caixa: form.canal
       ? Math.max(1, parseInt(form.unidades, 10) || 1)
       : null,

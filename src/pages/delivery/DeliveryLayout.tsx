@@ -8,6 +8,7 @@ import { ChatClienteProvider, useChatCliente } from "../../context/ChatClienteCo
 import { useBlackFriday } from "../../hooks/useBlackFriday";
 import { useNatalConfig } from "../../hooks/useNatalConfig";
 import { usePedidosDeliveryAtivosCount } from "../../hooks/usePedidosDeliveryAtivosCount";
+import { consultarComFallbackColecao } from "../../lib/colecaoEvento";
 import { supabase } from "../../lib/supabase";
 import { urlDelivery } from "../../lib/urlDelivery";
 import { useCartStore } from "../../store/useCartStore";
@@ -34,7 +35,6 @@ function DeliveryHeaderChatLink() {
   );
 }
 
-const AVISO_EVENTOS_KEY = "vellutato.aviso-eventos";
 /** Pílulas "Natal" e "Eventos": rótulo sempre visível; o pai decide onde ficam. */
 function PilulasCampanha({
   natalVisivel,
@@ -79,6 +79,7 @@ function PilulasCampanha({
   );
 }
 
+const AVISO_EVENTOS_KEY = "vellutato.aviso-eventos";
 const AVISO_EVENTOS_MS = 24 * 60 * 60 * 1000;
 
 function avisoEventosVisivel(): boolean {
@@ -105,22 +106,23 @@ function AvisoEventos() {
   useEffect(() => {
     if (!avisoEventosVisivel()) return;
     setAberto(true);
-    void supabase
-      .from("produtos")
-      .select("nome, imagem_url")
-      .eq("ativo", true)
-      .eq("canal_evento", true)
-      .eq("colecao_evento", "evento")
-      .order("ordem")
-      .limit(1)
-      .then(({ data }) => {
-        const row = data?.[0];
-        if (!row) return;
-        setCapa({
-          nome: row.nome,
-          imagem: row.imagem_url,
-        });
+    void consultarComFallbackColecao((comColecao) => {
+      const q = supabase
+        .from("produtos")
+        .select("nome, imagem_url")
+        .eq("ativo", true)
+        .eq("canal_evento", true);
+      return (comColecao ? q.eq("colecao_evento", "evento") : q)
+        .order("ordem")
+        .limit(1);
+    }).then(({ data }) => {
+      const row = data?.[0];
+      if (!row) return;
+      setCapa({
+        nome: row.nome,
+        imagem: row.imagem_url,
       });
+    });
   }, []);
 
   if (!aberto) return null;
@@ -286,14 +288,14 @@ function DeliveryLayoutInner() {
             </Link>
           </div>
         </div>
-      </header>
-
         {/* Abaixo de sm: Natal e Eventos numa segunda linha, rótulos completos. */}
         <PilulasCampanha
           natalVisivel={natal.visivel}
           pathname={location.pathname}
           className="sm:hidden flex items-center gap-2 px-3 min-[400px]:px-4 pb-2"
         />
+      </header>
+
       <main
         className={`flex-1 max-w-3xl w-full mx-auto px-4 pt-4 ${paddingBottom}`}
       >
