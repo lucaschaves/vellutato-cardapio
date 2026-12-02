@@ -189,8 +189,8 @@ function DeliveryLayoutInner() {
   return (
     <div className="min-h-dvh bg-[#f4f4f5] text-zinc-900 flex flex-col">
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200">
-        <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-1 min-w-0">
+        <div className="max-w-3xl mx-auto px-3 min-[400px]:px-4 h-14 flex items-center justify-between gap-2 min-[400px]:gap-3">
+          <div className="flex items-center gap-1 min-w-0 flex-1">
             {!naHome && (
               <button
                 type="button"
@@ -204,7 +204,7 @@ function DeliveryLayoutInner() {
             <button
               type="button"
               onClick={() => navigate(urlDelivery())}
-              className="flex items-center min-w-0"
+              className="flex items-center min-w-0 overflow-hidden"
               aria-label="Vellutato — início"
             >
               <LogoMarca size={40} />
@@ -214,7 +214,7 @@ function DeliveryLayoutInner() {
             {natal.visivel && (
               <Link
                 to={urlDelivery("/natal")}
-                className={`inline-flex items-center gap-1.5 mr-1 h-9 px-2.5 rounded-full text-sm font-bold border ${
+                className={`inline-flex items-center justify-center gap-1.5 mr-0 min-[400px]:mr-1 h-9 min-w-9 px-2 min-[400px]:px-2.5 rounded-full text-sm font-bold border ${
                   location.pathname.includes("/natal")
                     ? "text-red-900 bg-red-100 border-red-300"
                     : "text-red-800 bg-red-50 border-red-200 hover:bg-red-100"
@@ -222,12 +222,12 @@ function DeliveryLayoutInner() {
                 aria-label="Natal"
               >
                 <Gift size={16} />
-                Natal
+                <span className="hidden min-[400px]:inline">Natal</span>
               </Link>
             )}
             <Link
               to={urlDelivery("/eventos")}
-              className={`inline-flex items-center gap-1.5 mr-1 h-9 px-2.5 rounded-full text-sm font-bold border ${
+              className={`inline-flex items-center justify-center gap-1.5 mr-0 min-[400px]:mr-1 h-9 min-w-9 px-2 min-[400px]:px-2.5 rounded-full text-sm font-bold border ${
                 location.pathname.includes("/eventos")
                   ? "text-amber-900 bg-amber-100 border-amber-300"
                   : "text-amber-800 bg-amber-50 border-amber-200 hover:bg-amber-100"
@@ -235,7 +235,7 @@ function DeliveryLayoutInner() {
               aria-label="Eventos"
             >
               <PartyPopper size={16} />
-              Eventos
+              <span className="hidden min-[400px]:inline">Eventos</span>
             </Link>
             <DeliveryHeaderChatLink />
             <Link
