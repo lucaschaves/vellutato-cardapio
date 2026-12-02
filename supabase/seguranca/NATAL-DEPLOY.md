@@ -49,16 +49,18 @@ Se algum disser "já existem. Nada foi alterado", aquele já tinha sido aplicado
 
 ## Passo 2 — Migrations do Natal
 
-São três, nesta ordem:
+São quatro, nesta ordem:
 
 1. `supabase/migrations/20261203100000_natal_estrutura.sql` (categorias, configuração, prazo de retirada)
 2. `supabase/migrations/20261203110000_natal_pedido.sql` (criação do pedido de Natal; precisa do passo 1)
 3. `supabase/migrations/20261203120000_natal_somente_pelo_checkout.sql` (impede pedir produto de Natal pelo
    checkout normal do delivery e pelo pedido de Eventos; só a página de Natal grava esses produtos pela internet)
+4. `supabase/migrations/20261203130000_pedido_publico_evento_financeiro.sql` (a página pública do pedido passa a mostrar
+   "entrada paga / falta pagar na retirada"; só recria `obter_pedido_publico` se ela já existir, depois do passo 1)
 
 Como aplicar (escolha um):
 
-- **Terminal**: `npx supabase migration list` e confira que as pendentes são só essas três. Então `npm run db`
+- **Terminal**: `npx supabase migration list` e confira que as pendentes são só essas quatro. Então `npm run db`
   (que é `supabase db push`). Se aparecerem outras pendentes que você não reconhece, **pare** e não rode o push.
 - **SQL Editor**: cole e rode cada arquivo, na ordem acima. (Elas podem ser rodadas de novo sem estragar nada.)
 
@@ -81,7 +83,7 @@ Veja `supabase/seguranca/revisao-functions.md` ("Antes de publicar") e `supabase
 3. Publique as funções alteradas pela Etapa 2 (com os mesmos `verify_jwt` do `config.toml`):
 
    ```bash
-   npx supabase functions deploy criar-checkout-asaas --project-ref uhaapfxdxivmwhvnuyie
+   npx supabase functions deploy criar-checkout-asaas --project-ref uhaapfxdxivmwhvnuyie   # alterada no Natal: cobra exatamente o valor_entrada do banco (50%); precisa ser republicada
    npx supabase functions deploy confirmar-pagamento-asaas --project-ref uhaapfxdxivmwhvnuyie
    npx supabase functions deploy notificar-status-pedido --project-ref uhaapfxdxivmwhvnuyie
    npx supabase functions deploy webhook-whatsapp --project-ref uhaapfxdxivmwhvnuyie
@@ -158,8 +160,6 @@ O fechamento **não faz parte** do lançamento do Natal. Siga as instruções no
 
 - **Vários recheios por cookie**: o cliente pode escolher mais de um recheio no mesmo cookie lembrança. Se quiser
   no máximo 1, é preciso ajustar.
-- **Arredondamento dos 50%**: o Asaas calcula a metade com conta de ponto flutuante e o banco usa `round()`. Em totais
-  com centavos ímpares pode haver diferença de 1 centavo. Com os preços atuais isso não acontece.
 - **Data de retirada**: se a primeira data possível já for depois de 24/12, o campo de data fica sem mensagem
   explicando.
 - **Telas muito estreitas (320px)**: o nome da loja no cabeçalho aparece cortado.

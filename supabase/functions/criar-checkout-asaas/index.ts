@@ -3,6 +3,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsBrowser, respostaOpcoes } from "../_shared/cors.ts";
 import { ehChamadaDoApp, uuidValido } from "../_shared/jwt.ts";
 import { lerSegredos } from "../_shared/segredos.ts";
+import { valorCobrancaEvento } from "../_shared/valorCobranca.ts";
 
 /** 1x1 PNG — OpenAPI do Asaas marca imageBase64 como required nos items */
 const ITEM_IMAGE_B64 =
@@ -330,14 +331,8 @@ Deno.serve(async (req) => {
       }
     }
 
-    let valor = Number(pedido.valor_total ?? pedido.total ?? 0);
-    const evento = pedido.evento_json as { percentual_entrada?: number } | null;
-    if (
-      pedido.origem === "evento" &&
-      Number(evento?.percentual_entrada) === 50
-    ) {
-      valor = Number((valor * 0.5).toFixed(2));
-    }
+    // Evento com 50%: cobra exatamente o valor_entrada gravado pelo banco (sem conta em ponto flutuante).
+    const valor = valorCobrancaEvento(pedido);
     if (valor <= 0) return json({ erro: "Valor inválido" }, 400);
 
     // Esta função não pede login: quem tem o id do pedido a alcança. Por isso nada vem do cadastro
