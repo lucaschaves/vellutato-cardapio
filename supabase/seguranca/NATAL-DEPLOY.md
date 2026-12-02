@@ -54,7 +54,7 @@ São três, nesta ordem:
 1. `supabase/migrations/20261203100000_natal_estrutura.sql` (categorias, configuração, prazo de retirada)
 2. `supabase/migrations/20261203110000_natal_pedido.sql` (criação do pedido de Natal; precisa do passo 1)
 3. `supabase/migrations/20261203120000_natal_somente_pelo_checkout.sql` (impede pedir produto de Natal pelo
-   checkout normal do delivery)
+   checkout normal do delivery e pelo pedido de Eventos; só a página de Natal grava esses produtos pela internet)
 
 Como aplicar (escolha um):
 
@@ -163,3 +163,9 @@ O fechamento **não faz parte** do lançamento do Natal. Siga as instruções no
 - **Data de retirada**: se a primeira data possível já for depois de 24/12, o campo de data fica sem mensagem
   explicando.
 - **Telas muito estreitas (320px)**: o nome da loja no cabeçalho aparece cortado.
+- **Produto de Natal fora da página de Natal**: o banco recusa produto de Natal no checkout do delivery e no pedido
+  de Eventos (`criar_pedido_evento`), que não conferem encerramento, prazo nem o limite de 24/12 e confiam no preço
+  enviado. Balcão, mesa, totem e iFood seguem livres (a equipe pode vender a sobra no balcão no mesmo dia).
+- **Totem/mesa pela internet**: `criar_pedido_completo_publico` com origem `totem` ou `mesa` confia no preço enviado
+  pelo aparelho e não passa por essa trava. É a mesma brecha que essa função já tem para qualquer produto (anterior ao
+  Natal, fica para a Etapa 2).
