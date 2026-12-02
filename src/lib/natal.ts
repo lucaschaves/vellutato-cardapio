@@ -106,3 +106,15 @@ export function natalVisivel(
   if (!config || !config.ativo) return false;
   return !encomendasEncerradas(agora, config.encerra_em);
 }
+
+/**
+ * Produto do canal de eventos não é pedido pela página do item (o checkout normal não confere encerramento,
+ * prazo nem a data limite). Devolve a página certa, ou null para produto comum.
+ */
+export function destinoProdutoEvento(produto: {
+  canal_evento?: boolean | null;
+  colecao_evento?: string | null;
+}): "/natal" | "/eventos" | null {
+  if (produto.colecao_evento === "natal") return "/natal";
+  return produto.canal_evento ? "/eventos" : null;
+}

@@ -26,3 +26,20 @@ export function inputSpParaIso(valor: string): string | null {
   if (Number.isNaN(data.getTime())) return null;
   return data.toISOString();
 }
+
+type ColecaoDoFormulario = { canal: boolean; colecao: string };
+
+/** Caixa de evento não tem peso; produto de Natal e produto normal guardam a medida. */
+export function mostrarCampoMedida(evento: ColecaoDoFormulario): boolean {
+  return !evento.canal || evento.colecao === "natal";
+}
+
+/** Medida gravada no produto: zerada só na caixa de evento (o Natal mostra o peso em /natal). */
+export function medidaParaPayload<U extends string>(
+  evento: ColecaoDoFormulario,
+  valor: number | null,
+  unidade: U | null,
+): { medida_valor: number | null; medida_unidade: U | null } {
+  if (!mostrarCampoMedida(evento)) return { medida_valor: null, medida_unidade: null };
+  return { medida_valor: valor, medida_unidade: unidade };
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   agruparPorCategoria,
+  destinoProdutoEvento,
   encomendasEncerradas,
   limiteRetiradaNatal,
   mensagemErroNatal,
@@ -160,5 +161,23 @@ describe("natalVisivel", () => {
       natalVisivel({ ativo: true, encerra_em: "2026-12-20T00:00:00Z" }, agora),
     ).toBe(true);
     expect(natalVisivel({ ativo: true, encerra_em: null }, agora)).toBe(true);
+  });
+});
+
+describe("destinoProdutoEvento", () => {
+  it("produto de Natal vai para /natal", () => {
+    expect(destinoProdutoEvento({ canal_evento: true, colecao_evento: "natal" })).toBe("/natal");
+    // mesmo se alguém desligar o canal no admin, Natal só pela página de Natal
+    expect(destinoProdutoEvento({ canal_evento: false, colecao_evento: "natal" })).toBe("/natal");
+  });
+
+  it("caixa de evento vai para /eventos", () => {
+    expect(destinoProdutoEvento({ canal_evento: true, colecao_evento: "evento" })).toBe("/eventos");
+    expect(destinoProdutoEvento({ canal_evento: true, colecao_evento: null })).toBe("/eventos");
+  });
+
+  it("produto normal fica na página do item", () => {
+    expect(destinoProdutoEvento({ canal_evento: false, colecao_evento: "evento" })).toBeNull();
+    expect(destinoProdutoEvento({})).toBeNull();
   });
 });

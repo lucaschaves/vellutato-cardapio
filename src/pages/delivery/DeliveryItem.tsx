@@ -23,6 +23,7 @@ import {
   type ModoConsumoItem,
 } from "../../lib/disponibilidadeProduto";
 import { lerContextoCardapio } from "../../lib/modoCardapio";
+import { destinoProdutoEvento } from "../../lib/natal";
 import { urlCardapio } from "../../lib/urlCardapio";
 import { urlDelivery } from "../../lib/urlDelivery";
 import {
@@ -76,6 +77,8 @@ interface ProdutoItem {
   encomenda_programada?: boolean | null;
   controlar_estoque?: boolean | null;
   quantidade_estoque?: number | null;
+  canal_evento?: boolean | null;
+  colecao_evento?: string | null;
 }
 
 function precosOferta(oferta: OfertaVendaCruzada) {
@@ -138,7 +141,7 @@ export function DeliveryItem() {
           supabase
             .from("produtos")
             .select(
-              "id, nome, descricao, preco, preco_delivery, preco_ifood, preco_promocional, em_promocao, imagem_url, adicional_obrigatorio, adicional_maximo, disponibilidade, medida_valor, medida_unidade, tipo, encomenda_programada, controlar_estoque, quantidade_estoque",
+              "id, nome, descricao, preco, preco_delivery, preco_ifood, preco_promocional, em_promocao, imagem_url, adicional_obrigatorio, adicional_maximo, disponibilidade, medida_valor, medida_unidade, tipo, encomenda_programada, controlar_estoque, quantidade_estoque, canal_evento, colecao_evento",
             )
             .eq("id", id)
             .single(),
@@ -152,6 +155,11 @@ export function DeliveryItem() {
         if (cancelado) return;
         if (prodRes.error) throw prodRes.error;
         const prod = prodRes.data as ProdutoItem;
+        const destinoEvento = destinoProdutoEvento(prod);
+        if (destinoEvento) {
+          navigate(urlDelivery(destinoEvento), { replace: true });
+          return;
+        }
         if (!produtoCompativelComModo(prod.disponibilidade, modoConsumo)) {
           toast.error(
             ehMesa

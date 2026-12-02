@@ -112,6 +112,7 @@ export function DeliveryNatal() {
             )
             .eq("colecao_evento", "natal")
             .eq("ativo", true)
+            .order("ordem")
             .order("nome"),
           supabase.from("natal_categorias").select("id, nome, ordem"),
           supabase

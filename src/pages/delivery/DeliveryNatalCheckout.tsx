@@ -244,12 +244,23 @@ export function DeliveryNatalCheckout() {
           `O valor final do pedido é ${moeda(payload.total)}. Redirecionando para o pagamento.`,
         );
       }
-      const checkout = await iniciarCheckoutAsaas(pedidoId, {
-        email,
-        cpf,
-        forcarNovo: true,
-      });
-      window.location.href = checkout.checkout_url;
+      let checkoutUrl: string;
+      try {
+        const checkout = await iniciarCheckoutAsaas(pedidoId, {
+          email,
+          cpf,
+          forcarNovo: true,
+        });
+        checkoutUrl = checkout.checkout_url;
+      } catch {
+        // o pedido já existe (e o carrinho foi limpo): leva à tela do pedido, onde dá para pagar de novo
+        toast.error(
+          "Sua encomenda foi registrada, mas não conseguimos abrir o pagamento. Tente pagar pela tela do pedido.",
+        );
+        navigate(urlDelivery(`/pedido/${pedidoId}`), { replace: true });
+        return;
+      }
+      window.location.href = checkoutUrl;
     } catch (e: unknown) {
       toast.error(mensagemErroNatal(e));
     } finally {

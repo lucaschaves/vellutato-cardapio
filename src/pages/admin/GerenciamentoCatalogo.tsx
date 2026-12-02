@@ -21,6 +21,7 @@ import {
   UNIDADES_MEDIDA,
   type UnidadeMedidaProduto,
 } from "../../lib/produtoMedida";
+import { medidaParaPayload, mostrarCampoMedida } from "../../lib/natalAdmin";
 import {
   buscarEstoqueProntoHoje,
   buscarRegrasEncomendaProduto,
@@ -542,8 +543,7 @@ export function GerenciamentoCatalogo() {
         ativo,
         tipo: produtoEvento ? "simples" : tipo,
         disponibilidade: produtoEvento ? "levar" : disponibilidade,
-        medida_valor: produtoEvento ? null : medidaValorNum,
-        medida_unidade: produtoEvento ? null : medidaUnidadeDb,
+        ...medidaParaPayload(evento, medidaValorNum, medidaUnidadeDb),
         ficha_produto_id:
           produtoEvento || tipo !== "combo" ? fichaProdutoId || null : null,
         ficha_embalagem_viagem_id: produtoEvento ? null : fichaEmbViagem || null,
@@ -874,7 +874,7 @@ export function GerenciamentoCatalogo() {
           </div>
           )}
 
-          {!evento.canal && (
+          {mostrarCampoMedida(evento) && (
           <div>
             <label className="block text-sm font-medium mb-1 dark:text-gray-300">
               Medida (peso / volume)
