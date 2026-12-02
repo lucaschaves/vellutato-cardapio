@@ -1,0 +1,91 @@
+import { hojeLoja, somarDiasIso } from "./eventos";
+
+export type HorarioLoja = {
+  dia_semana: number; // 0 = domingo
+  aberto: boolean;
+  abre: string;
+  fecha: string;
+};
+
+export type ProdutoNatal = {
+  id: string;
+  nome: string;
+  descricao: string | null;
+  imagem_url: string | null;
+  preco: number;
+  medida_valor: number | null;
+  medida_unidade: string | null;
+  categoria_id: string | null;
+  adicionais: { id: string; nome: string; preco: number }[];
+};
+
+export type CategoriaNatal = { id: string; nome: string; ordem: number };
+
+function diaSemanaIso(iso: string): number {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+}
+
+/**
+ * Primeira data de retirada: conta `diasPrazo` dias abertos a partir do dia
+ * seguinte à compra. Null se não houver dia aberto em 60 dias.
+ */
+export function proximaRetiradaNatal(
+  agora: Date,
+  horarios: HorarioLoja[],
+  diasPrazo = 2,
+): string | null {
+  const abertos = new Set(
+    horarios.filter((h) => h.aberto).map((h) => h.dia_semana),
+  );
+  let data = hojeLoja(agora);
+  let contados = 0;
+  for (let i = 0; i < 60; i++) {
+    data = somarDiasIso(data, 1);
+    if (abertos.has(diaSemanaIso(data))) {
+      contados++;
+      if (contados >= diasPrazo) return data;
+    }
+  }
+  return null;
+}
+
+export function encomendasEncerradas(
+  agora: Date,
+  encerraEm: string | null,
+): boolean {
+  if (!encerraEm) return false;
+  return agora.getTime() > new Date(encerraEm).getTime();
+}
+
+/** Horário máximo (HH:MM) aceito para retirada na data informada. */
+export function limiteRetiradaNatal(
+  dataIso: string,
+  retiradaAte: string,
+  horarios: HorarioLoja[],
+): string {
+  const ate = new Date(retiradaAte);
+  if (hojeLoja(ate) === dataIso) {
+    return new Intl.DateTimeFormat("en-GB", {
+      timeZone: "America/Sao_Paulo",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    }).format(ate);
+  }
+  const h = horarios.find((x) => x.dia_semana === diaSemanaIso(dataIso));
+  return (h?.fecha ?? "").slice(0, 5);
+}
+
+export function agruparPorCategoria(
+  produtos: ProdutoNatal[],
+  categorias: CategoriaNatal[],
+): { categoria: CategoriaNatal; produtos: ProdutoNatal[] }[] {
+  return [...categorias]
+    .sort((a, b) => a.ordem - b.ordem)
+    .map((categoria) => ({
+      categoria,
+      produtos: produtos.filter((p) => p.categoria_id === categoria.id),
+    }))
+    .filter((g) => g.produtos.length > 0);
+}
