@@ -35,6 +35,50 @@ function DeliveryHeaderChatLink() {
 }
 
 const AVISO_EVENTOS_KEY = "vellutato.aviso-eventos";
+/** Pílulas "Natal" e "Eventos": rótulo sempre visível; o pai decide onde ficam. */
+function PilulasCampanha({
+  natalVisivel,
+  pathname,
+  className = "",
+}: {
+  natalVisivel: boolean;
+  pathname: string;
+  className?: string;
+}) {
+  const base =
+    "inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-full text-sm font-bold border whitespace-nowrap";
+  return (
+    <div className={className}>
+      {natalVisivel && (
+        <Link
+          to={urlDelivery("/natal")}
+          className={`${base} ${
+            pathname.includes("/natal")
+              ? "text-red-900 bg-red-100 border-red-300"
+              : "text-red-800 bg-red-50 border-red-200 hover:bg-red-100"
+          }`}
+          aria-label="Natal"
+        >
+          <Gift size={16} />
+          <span>Natal</span>
+        </Link>
+      )}
+      <Link
+        to={urlDelivery("/eventos")}
+        className={`${base} ${
+          pathname.includes("/eventos")
+            ? "text-amber-900 bg-amber-100 border-amber-300"
+            : "text-amber-800 bg-amber-50 border-amber-200 hover:bg-amber-100"
+        }`}
+        aria-label="Eventos"
+      >
+        <PartyPopper size={16} />
+        <span>Eventos</span>
+      </Link>
+    </div>
+  );
+}
+
 const AVISO_EVENTOS_MS = 24 * 60 * 60 * 1000;
 
 function avisoEventosVisivel(): boolean {
@@ -211,32 +255,11 @@ function DeliveryLayoutInner() {
             </button>
           </div>
           <div className="flex items-center gap-0.5 shrink-0">
-            {natal.visivel && (
-              <Link
-                to={urlDelivery("/natal")}
-                className={`inline-flex items-center justify-center gap-1.5 mr-0 min-[400px]:mr-1 h-9 min-w-9 px-2 min-[400px]:px-2.5 rounded-full text-sm font-bold border ${
-                  location.pathname.includes("/natal")
-                    ? "text-red-900 bg-red-100 border-red-300"
-                    : "text-red-800 bg-red-50 border-red-200 hover:bg-red-100"
-                }`}
-                aria-label="Natal"
-              >
-                <Gift size={16} />
-                <span className="hidden min-[400px]:inline">Natal</span>
-              </Link>
-            )}
-            <Link
-              to={urlDelivery("/eventos")}
-              className={`inline-flex items-center justify-center gap-1.5 mr-0 min-[400px]:mr-1 h-9 min-w-9 px-2 min-[400px]:px-2.5 rounded-full text-sm font-bold border ${
-                location.pathname.includes("/eventos")
-                  ? "text-amber-900 bg-amber-100 border-amber-300"
-                  : "text-amber-800 bg-amber-50 border-amber-200 hover:bg-amber-100"
-              }`}
-              aria-label="Eventos"
-            >
-              <PartyPopper size={16} />
-              <span className="hidden min-[400px]:inline">Eventos</span>
-            </Link>
+            <PilulasCampanha
+              natalVisivel={natal.visivel}
+              pathname={location.pathname}
+              className="hidden sm:flex items-center gap-1 mr-1"
+            />
             <DeliveryHeaderChatLink />
             <Link
               to={urlDelivery("/pedidos")}
@@ -265,6 +288,12 @@ function DeliveryLayoutInner() {
         </div>
       </header>
 
+        {/* Abaixo de sm: Natal e Eventos numa segunda linha, rótulos completos. */}
+        <PilulasCampanha
+          natalVisivel={natal.visivel}
+          pathname={location.pathname}
+          className="sm:hidden flex items-center gap-2 px-3 min-[400px]:px-4 pb-2"
+        />
       <main
         className={`flex-1 max-w-3xl w-full mx-auto px-4 pt-4 ${paddingBottom}`}
       >
