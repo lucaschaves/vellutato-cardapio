@@ -1,0 +1,63 @@
+/** Valores de pedidos de Eventos/Natal (entrada de 50% ou 100%) e regras de tela ligadas a eles. */
+
+type Numerico = number | string | null | undefined;
+
+export type FinanceiroEvento = {
+  valor_entrada?: Numerico;
+  valor_restante?: Numerico;
+};
+
+export type PedidoComEvento = {
+  origem?: string | null;
+  status_pagamento?: string | null;
+  total?: Numerico;
+  valor_total?: Numerico;
+  /** Pedidos do painel: o JSON completo gravado pelo banco. */
+  evento_json?: FinanceiroEvento | null;
+  /** Pedidos públicos (cliente): só os valores, sem dados pessoais. */
+  evento_financeiro?: FinanceiroEvento | null;
+};
+
+function numero(v: Numerico): number | null {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+}
+
+const centavos = (v: number) => Math.round(v * 100) / 100;
+
+/**
+ * Entrada paga e valor que falta cobrar na retirada.
+ * Só existe para pedido de evento com sinal pago e restante > 0; senão devolve null.
+ */
+export function cobrancaPendenteEvento(
+  pedido: PedidoComEvento,
+): { entrada: number; restante: number } | null {
+  if (pedido.origem !== "evento" || pedido.status_pagamento !== "sinal") return null;
+  const f = pedido.evento_json ?? pedido.evento_financeiro;
+  if (!f) return null;
+  const entrada = numero(f.valor_entrada);
+  let restante = numero(f.valor_restante);
+  if (restante === null) {
+    const total = numero(pedido.total) ?? numero(pedido.valor_total);
+    if (entrada === null || total === null) return null;
+    restante = centavos(total - entrada);
+  }
+  if (!(restante > 0)) return null;
+  return { entrada: entrada ?? 0, restante };
+}
+
+export function formatarValorBRL(valor: number): string {
+  return new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(valor).replace(/\u00a0/g, " ");
+}
+
+/** "Cobrar na retirada: R$ X,XX" ou null quando não há nada a cobrar. */
+export function rotuloCobrarNaRetirada(pedido: PedidoComEvento): string | null {
+  const c = cobrancaPendenteEvento(pedido);
+  return c ? `Cobrar na retirada: ${formatarValorBRL(c.restante)}` : null;
+}
+
+/** "Pedir de novo" não vale para Eventos/Natal: as caixas não vão para a sacola normal. */
+export function podePedirDeNovo(pedido: { origem?: string | null }): boolean {
+  return pedido.origem !== "evento";
+}

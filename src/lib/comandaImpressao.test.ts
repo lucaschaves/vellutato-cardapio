@@ -184,3 +184,38 @@ describe("montarComandaImpressao — destaques", () => {
     expect(recorrente.vias[0]?.texto).toContain("4º PEDIDO DO CLIENTE");
   });
 });
+
+describe("comanda de evento com entrada paga", () => {
+  const pedidoEvento = (status: string, restante: number) => ({
+    id: "ev1",
+    sequencia_pedido: 9,
+    origem: "evento",
+    status_pagamento: status,
+    cliente_nome: "Bia",
+    total: 100,
+    evento_json: { percentual_entrada: 50, valor_entrada: 100 - restante, valor_restante: restante },
+    pedido_itens: [
+      {
+        quantidade: 1,
+        preco_unitario: 100,
+        modo_consumo: "loja",
+        produtos: { nome: "Caixa de Natal" },
+        pedido_item_adicionais: [],
+        pedido_item_combo_escolhas: [],
+      },
+    ],
+  });
+
+  it("sinal com resto: imprime Cobrar na retirada nas duas vias", () => {
+    const c = montarComandaImpressao(pedidoEvento("sinal", 50));
+    expect(c.cobrar_na_retirada?.replace(/\s/g, " ")).toBe("Cobrar na retirada: R$ 50,00");
+    expect(c.pagamento_rotulo).toBe("ENTRADA PAGA");
+    for (const via of c.vias) expect(via.texto).toContain("COBRAR NA RETIRADA: R$ 50,00");
+  });
+
+  it("pago: não imprime a linha", () => {
+    const c = montarComandaImpressao(pedidoEvento("pago", 0));
+    expect(c.cobrar_na_retirada).toBeNull();
+    expect(c.texto_comanda).not.toContain("COBRAR NA RETIRADA");
+  });
+});

@@ -27,6 +27,12 @@ export interface PedidoPublico {
   tracking_url: string | null;
   /** Ausente nas listas; nulo em pedidos com mais de 30 dias. */
   endereco_json?: Record<string, string | number | null> | null;
+  /** Só no detalhe de pedido de evento/Natal: valores da entrada e do restante (sem dados pessoais). */
+  evento_financeiro?: {
+    percentual_entrada?: number | string | null;
+    valor_entrada?: number | string | null;
+    valor_restante?: number | string | null;
+  } | null;
   pedido_itens: ItemPedidoDelivery[];
 }
 

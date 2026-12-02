@@ -15,6 +15,7 @@ import {
   pedirDeNovo,
   type ItemPedidoParaRecompra,
 } from "../../lib/pedirDeNovo";
+import { podePedirDeNovo } from "../../lib/pedidoEvento";
 import { obterClasseStatus } from "../../lib/pedidosAdmin";
 import {
   pedidoEmAndamento,
@@ -230,7 +231,7 @@ function CardPedido({
                 </button>
               </>
             )}
-            {!precisaPagar && itens.length > 0 && (
+            {!precisaPagar && itens.length > 0 && podePedirDeNovo(p) && (
               <button
                 type="button"
                 disabled={repedindo}

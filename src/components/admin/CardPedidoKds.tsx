@@ -25,6 +25,8 @@ import {
   rotuloHoraAgendada,
 } from "../../lib/pedidoAgendado";
 
+import { rotuloCobrarNaRetirada } from "../../lib/pedidoEvento";
+
 export interface EscolhaComboPedidoKds {
   nome_grupo: string;
   nome_produto: string;
@@ -80,7 +82,11 @@ export interface PedidoKds {
   voa_order_id?: string | null;
   tracking_url?: string | null;
   endereco_json?: EnderecoPedidoKds | null;
-  evento_json?: { colecao?: string } | null;
+  evento_json?: {
+    colecao?: string;
+    valor_entrada?: number | string | null;
+    valor_restante?: number | string | null;
+  } | null;
   pedido_itens: ItemPedidoKds[];
 }
 
@@ -145,6 +151,9 @@ export function fingerprintPedidoKds(p: PedidoKds): string {
     status: p.status,
     sequencia: p.sequencia_pedido,
     total: p.total,
+    pagamento: p.status_pagamento,
+    restante: p.evento_json?.valor_restante,
+    entrada: p.evento_json?.valor_entrada,
     agendado: p.agendado_para,
     voa: p.voa_order_id,
     tracking: p.tracking_url,
@@ -182,6 +191,18 @@ function TagsPedidoKds({ pedido }: { pedido: PedidoKds }) {
         className="shrink-0 text-[0.625rem] font-black uppercase tracking-wide px-1.5 py-0.5 rounded bg-amber-100 text-amber-900"
       >
         {pedido.evento_json?.colecao === "natal" ? "Natal" : "Evento"}
+      </span>,
+    );
+  }
+
+  const cobrarNaRetirada = rotuloCobrarNaRetirada(pedido);
+  if (cobrarNaRetirada) {
+    tags.push(
+      <span
+        key="cobrar-retirada"
+        className="shrink-0 text-[0.6875rem] font-black uppercase tracking-wide px-2 py-1 rounded bg-red-600 text-white"
+      >
+        {cobrarNaRetirada}
       </span>,
     );
   }

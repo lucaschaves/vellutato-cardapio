@@ -21,6 +21,11 @@ import {
 import { lerGuestDeliveryLocal } from "../../lib/deliveryGuestStorage";
 import { textoPrevisaoPedido } from "../../lib/pedidoEta";
 import {
+  cobrancaPendenteEvento,
+  formatarValorBRL,
+  podePedirDeNovo,
+} from "../../lib/pedidoEvento";
+import {
   montarLinkWhatsappLoja,
   textoWhatsappAcompanhamentoPedido,
 } from "../../lib/notificacoesPedido";
@@ -469,6 +474,16 @@ export function DeliveryPedido() {
             : pedido.status_pagamento}
         </p>
         {(() => {
+          const cobranca = cobrancaPendenteEvento(pedido);
+          if (!cobranca) return null;
+          return (
+            <p className="text-sm font-semibold rounded-xl px-3 py-2 text-amber-900 bg-amber-50">
+              Entrada paga {formatarValorBRL(cobranca.entrada)} · Falta pagar na
+              retirada {formatarValorBRL(cobranca.restante)}
+            </p>
+          );
+        })()}
+        {(() => {
           const previsao = textoPrevisaoPedido({
             status: pedido.status,
             agendadoPara: pedido.agendado_para,
@@ -728,7 +743,7 @@ export function DeliveryPedido() {
       </section>
 
       <div className="flex flex-col gap-2">
-        {!precisaPagar && itens.length > 0 && (
+        {!precisaPagar && itens.length > 0 && podePedirDeNovo(pedido) && (
           <button
             type="button"
             disabled={repedindo}

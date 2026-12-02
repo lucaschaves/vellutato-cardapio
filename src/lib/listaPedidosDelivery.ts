@@ -12,6 +12,7 @@ export type PedidoListaDelivery = Pick<
   | "sequencia_pedido"
   | "status"
   | "status_pagamento"
+  | "origem"
   | "modalidade"
   | "total"
   | "criado_em"
@@ -40,7 +41,7 @@ export async function buscarPedidosDelivery(): Promise<PedidoListaDelivery[]> {
   const { data, error } = await supabase
     .from("pedidos")
     .select(
-      `id, sequencia_pedido, status, status_pagamento, modalidade, total, criado_em, tracking_url,
+      `id, sequencia_pedido, status, status_pagamento, origem, modalidade, total, criado_em, tracking_url,
        pedido_itens ( ${SELECT_ITENS_RECOMPRA} )`,
     )
     .eq("cliente_id", cadastro)

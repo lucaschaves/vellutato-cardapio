@@ -83,7 +83,11 @@ interface Pedido {
   voa_order_id?: string | null;
   tracking_url?: string | null;
   endereco_json?: EnderecoPedido | null;
-  evento_json?: { colecao?: string } | null;
+  evento_json?: {
+    colecao?: string;
+    valor_entrada?: number | string | null;
+    valor_restante?: number | string | null;
+  } | null;
   pedido_itens: ItemPedido[];
 }
 

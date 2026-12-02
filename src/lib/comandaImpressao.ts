@@ -8,6 +8,7 @@ import type {
   ViaImpressaoConfig,
 } from "./impressaoConfig";
 import { rotuloHoraAgendada } from "./pedidoAgendado";
+import { rotuloCobrarNaRetirada, type FinanceiroEvento } from "./pedidoEvento";
 
 export const COLUNAS_COMANDA = 48;
 
@@ -78,6 +79,8 @@ export interface ComandaImpressao {
   status_pagamento: string | null;
   pagamento_rotulo: string;
   pagamento_destaque: string;
+  /** Evento com entrada paga: valor a cobrar na retirada. */
+  cobrar_na_retirada: string | null;
   local: string;
   identificador: string;
   resumo_consumo: {
@@ -111,6 +114,7 @@ type PedidoBrutoImpressao = {
   origem?: string | null;
   modalidade?: string | null;
   status_pagamento?: string | null;
+  evento_json?: FinanceiroEvento | null;
   identificador?: string | null;
   cliente_nome?: string | null;
   cliente_celular?: string | null;
@@ -306,6 +310,12 @@ export function rotuloPagamentoComanda(
         destaque: ">>> JA PAGO <<<",
         pago: true,
       };
+    case "sinal":
+      return {
+        rotulo: "ENTRADA PAGA",
+        destaque: ">>> ENTRADA PAGA <<<",
+        pago: false,
+      };
     case "na_loja":
       return {
         rotulo: "PAGAR NA LOJA",
@@ -373,6 +383,7 @@ function cabecalhoComum(opts: {
   modalidadeRotulo: string | null;
   agendamentoRotulo: string | null;
   pagamentoDestaque: string;
+  cobrarNaRetirada: string | null;
   rotuloResumo: string;
   temLevar: boolean;
   qtdLevar: number;
@@ -398,6 +409,7 @@ function cabecalhoComum(opts: {
     linhas.push(...faixaDestaque(opts.agendamentoRotulo));
   }
   linhas.push(...faixaDestaque(opts.pagamentoDestaque));
+  if (opts.cobrarNaRetirada) linhas.push(...faixaDestaque(opts.cobrarNaRetirada));
 
   linhas.push(repetir("-"));
   linhas.push(...envolver(`Cliente: ${opts.cliente}`));
@@ -529,6 +541,8 @@ interface DadosComanda {
   modalidadeRotulo: string | null;
   agendamentoRotulo: string | null;
   pagamento: ReturnType<typeof rotuloPagamentoComanda>;
+  /** "Cobrar na retirada: R$ X,XX" (evento com entrada paga e resto pendente) ou null. */
+  cobrarNaRetirada: string | null;
   ehEntrega: boolean;
   endereco: PedidoBrutoImpressao["endereco_json"];
   taxaEntrega: number;
@@ -603,6 +617,12 @@ function derivarDadosComanda(pedido: PedidoBrutoImpressao): DadosComanda {
       pedido.modalidade,
     ),
     pagamento: rotuloPagamentoComanda(pedido.status_pagamento),
+    cobrarNaRetirada: rotuloCobrarNaRetirada({
+      origem: pedido.origem,
+      status_pagamento: pedido.status_pagamento,
+      total: pedido.total ?? pedido.valor_total,
+      evento_json: pedido.evento_json,
+    }),
     ehEntrega: pedido.origem === "delivery" && pedido.modalidade === "entrega",
     endereco: pedido.endereco_json ?? null,
     taxaEntrega: Number(pedido.taxa_entrega || 0),
@@ -636,6 +656,7 @@ function finalizarComanda(
     status_pagamento: pedido.status_pagamento ?? null,
     pagamento_rotulo: dados.pagamento.rotulo,
     pagamento_destaque: dados.pagamento.destaque,
+    cobrar_na_retirada: dados.cobrarNaRetirada,
     local: dados.local,
     identificador: dados.local,
     resumo_consumo: {
@@ -673,6 +694,7 @@ function montarComandaPadrao(
     modalidadeRotulo: dados.modalidadeRotulo,
     agendamentoRotulo: dados.agendamentoRotulo,
     pagamentoDestaque: pagamento.destaque,
+    cobrarNaRetirada: dados.cobrarNaRetirada,
     rotuloResumo: dados.rotuloResumo,
     temLevar,
     qtdLevar: dados.qtdLevar,
@@ -693,6 +715,9 @@ function montarComandaPadrao(
   linhasCozinha.push(linhaDoisLados("TOTAL", formatarMoeda(total)));
   linhasCozinha.push(repetir("="));
   linhasCozinha.push(...faixaDestaque(pagamento.destaque));
+  if (dados.cobrarNaRetirada) {
+    linhasCozinha.push(...faixaDestaque(dados.cobrarNaRetirada));
+  }
   if (temLevar) {
     linhasCozinha.push(centralizar("ATENCAO: HA ITENS PARA LEVAR"));
     linhasCozinha.push(centralizar("IMPRIMIR VIA DO CLIENTE"));
@@ -732,6 +757,9 @@ function montarComandaPadrao(
   linhasCliente.push(linhaDoisLados("TOTAL", formatarMoeda(total)));
   linhasCliente.push(repetir("="));
   linhasCliente.push(...faixaDestaque(pagamento.destaque));
+  if (dados.cobrarNaRetirada) {
+    linhasCliente.push(...faixaDestaque(dados.cobrarNaRetirada));
+  }
   if (temLevar) {
     linhasCliente.push(centralizar("Confira os itens PARA LEVAR"));
   }
@@ -858,7 +886,9 @@ function conteudoCampo(id: CampoImpressaoId, ctx: CtxConfig): string[] {
     case "agendamento":
       return dados.agendamentoRotulo ? [dados.agendamentoRotulo] : [];
     case "pagamento_destaque":
-      return [dados.pagamento.destaque];
+      return dados.cobrarNaRetirada
+        ? [dados.pagamento.destaque, dados.cobrarNaRetirada]
+        : [dados.pagamento.destaque];
     case "cliente_nome":
       return envolver(`Cliente: ${dados.cliente}`, "", largura);
     case "cliente_telefone":
