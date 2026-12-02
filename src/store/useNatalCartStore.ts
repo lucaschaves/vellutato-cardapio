@@ -42,6 +42,12 @@ function chaveAdicionais(a: ItemNatal["adicionais"]): string {
     .join("|");
 }
 
+export const QTD_MAXIMA = 9999;
+
+function limitarQtd(q: number): number {
+  return Math.min(QTD_MAXIMA, Math.floor(q));
+}
+
 function novoId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto
     ? crypto.randomUUID()
@@ -54,6 +60,8 @@ export const useNatalCartStore = create<Estado>()(
       itens: [],
       adicionar: (item) =>
         set((s) => {
+          if (!Number.isFinite(item.quantidade)) return s;
+          const qtdNova = Math.max(1, limitarQtd(item.quantidade));
           const chave = chaveAdicionais(item.adicionais);
           const existente = s.itens.find(
             (i) =>
@@ -64,22 +72,26 @@ export const useNatalCartStore = create<Estado>()(
             return {
               itens: s.itens.map((i) =>
                 i.idUnico === existente.idUnico
-                  ? { ...i, quantidade: i.quantidade + item.quantidade }
+                  ? { ...i, quantidade: limitarQtd(i.quantidade + qtdNova) }
                   : i,
               ),
             };
           }
-          return { itens: [...s.itens, { ...item, idUnico: novoId() }] };
+          return { itens: [...s.itens, { ...item, quantidade: qtdNova, idUnico: novoId() }] };
         }),
       alterarQuantidade: (idUnico, quantidade) =>
-        set((s) => ({
-          itens:
-            quantidade <= 0
-              ? s.itens.filter((i) => i.idUnico !== idUnico)
-              : s.itens.map((i) =>
-                  i.idUnico === idUnico ? { ...i, quantidade } : i,
-                ),
-        })),
+        set((s) => {
+          if (!Number.isFinite(quantidade)) return s;
+          const q = limitarQtd(quantidade);
+          return {
+            itens:
+              q <= 0
+                ? s.itens.filter((i) => i.idUnico !== idUnico)
+                : s.itens.map((i) =>
+                    i.idUnico === idUnico ? { ...i, quantidade: q } : i,
+                  ),
+          };
+        }),
       remover: (idUnico) =>
         set((s) => ({ itens: s.itens.filter((i) => i.idUnico !== idUnico) })),
       limpar: () => set({ itens: [] }),

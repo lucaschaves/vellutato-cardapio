@@ -14,7 +14,11 @@ import {
 } from "../../lib/natal";
 import { supabase } from "../../lib/supabase";
 import { urlDelivery } from "../../lib/urlDelivery";
-import { totalNatal, useNatalCartStore } from "../../store/useNatalCartStore";
+import {
+  QTD_MAXIMA,
+  totalNatal,
+  useNatalCartStore,
+} from "../../store/useNatalCartStore";
 
 type ConfigNatal = {
   ativo: boolean;
@@ -91,10 +95,14 @@ export function DeliveryNatal() {
   const [horarios, setHorarios] = useState<HorarioLoja[]>([]);
   const [config, setConfig] = useState<ConfigNatal | null>(null);
   const [carregando, setCarregando] = useState(true);
+  const [erroCarga, setErroCarga] = useState(false);
+  const [erroHorarios, setErroHorarios] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
   const itens = useNatalCartStore((s) => s.itens);
 
   useEffect(() => {
     void (async () => {
+      setCarregando(true);
       try {
         const [prodRes, catRes, cfgRes, horRes] = await Promise.all([
           supabase
@@ -116,6 +124,9 @@ export function DeliveryNatal() {
             .select("dia_semana, aberto, abre, fecha"),
         ]);
         if (prodRes.error) throw prodRes.error;
+        if (catRes.error) throw catRes.error;
+        if (cfgRes.error) throw cfgRes.error;
+        setErroHorarios(Boolean(horRes.error));
         setProdutos(
           ((prodRes.data || []) as unknown as Record<string, unknown>[]).map(
             mapProduto,
@@ -124,16 +135,21 @@ export function DeliveryNatal() {
         setCategorias((catRes.data || []) as CategoriaNatal[]);
         setConfig((cfgRes.data as ConfigNatal | null) ?? null);
         setHorarios((horRes.data || []) as HorarioLoja[]);
+        setErroCarga(false);
       } catch {
+        setErroCarga(true);
         toast.error("Não foi possível carregar o cardápio de Natal.");
       } finally {
         setCarregando(false);
       }
     })();
-  }, []);
+  }, [tentativa]);
 
+  // Com erro de carga não sabemos o estado real: não mostrar "encerradas".
   const encerrado =
-    !config?.ativo || encomendasEncerradas(new Date(), config.encerra_em);
+    erroCarga ||
+    !config?.ativo ||
+    encomendasEncerradas(new Date(), config.encerra_em);
 
   const retirada = useMemo(
     () =>
@@ -170,7 +186,21 @@ export function DeliveryNatal() {
         <h1 className="text-2xl font-black mt-1 text-red-800">
           Encomendas de Natal
         </h1>
-        {!carregando && encerrado && (
+        {!carregando && erroCarga && (
+          <div className="mt-2 space-y-2" role="alert">
+            <p className="text-sm font-bold text-red-700">
+              Não foi possível carregar as encomendas de Natal.
+            </p>
+            <Button
+              variant="outline"
+              className="border-red-700 text-red-700"
+              onClick={() => setTentativa((t) => t + 1)}
+            >
+              Tentar novamente
+            </Button>
+          </div>
+        )}
+        {!carregando && !erroCarga && encerrado && (
           <p className="mt-2 text-sm font-bold text-red-700">
             Encomendas de Natal encerradas
           </p>
@@ -184,6 +214,12 @@ export function DeliveryNatal() {
             )}
             {retirada && (
               <p>Retirada a partir de {formatarDataIso(retirada)}.</p>
+            )}
+            {erroHorarios && (
+              <p className="text-amber-700">
+                Não foi possível carregar os horários da loja; a data mínima de
+                retirada não pôde ser calculada.
+              </p>
             )}
             {config.retirada_ate && (
               <p className="text-emerald-800">
@@ -367,7 +403,8 @@ function CartaoProdutoNatal({ produto: p }: { produto: ProdutoNatal }) {
             type="button"
             aria-label="Aumentar quantidade"
             className="p-2"
-            onClick={() => setQtd((q) => q + 1)}
+            disabled={qtd >= QTD_MAXIMA}
+            onClick={() => setQtd((q) => Math.min(QTD_MAXIMA, q + 1))}
           >
             <Plus size={16} />
           </button>
