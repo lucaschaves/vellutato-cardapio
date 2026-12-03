@@ -15,7 +15,7 @@ const CALCULO_E_PAINEL = ["lib/precificacao.ts"];
 /** Só são chamados com um cadastro vindo do login (conferido em cada tela) ou pelo painel. */
 const COM_LOGIN = ["lib/deliveryCliente.ts", "lib/clientes.ts", "lib/deliveryPontos.ts", "lib/listaPedidosDelivery.ts"];
 /** Só o painel pode importar. */
-const SO_PAINEL = ["lib/analyticsAdmin.ts", "lib/deliveryChat.ts", "hooks/useAlertaNovoPedido.tsx", "hooks/useImpressaoAutomatica.ts"];
+const SO_PAINEL = ["lib/analyticsAdmin.ts", "lib/deliveryChat.ts", "hooks/useAlertaNovoPedido.tsx", "hooks/useImpressaoAutomatica.ts", "lib/restanteEvento.ts"];
 const PAINEL = /^(pages|components)\/admin\/|^components\/Admin|^context\/(ChatAdmin|PedidosRealtime|AlertaNovoPedido|ImpressaoAdmin)Context\.tsx$/;
 
 const raiz = join(__dirname, "..");
