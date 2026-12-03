@@ -1,3 +1,4 @@
+import { pedidoEhVenda, valorFaturado } from "./pedidosAdmin";
 import {
   CANAL_LABEL,
   type CanalAnalytics,
@@ -96,7 +97,7 @@ export async function buscarAnalyticsPeriodo(
 
   let qPedidos = supabase
     .from("pedidos")
-    .select("id, origem, status, status_pagamento, total, clientes ( eh_teste )")
+    .select("id, origem, status, status_pagamento, total, evento_json, clientes ( eh_teste )")
     .limit(10000);
 
   if (inicio) qPedidos = qPedidos.gte("criado_em", inicio);
@@ -229,9 +230,9 @@ export async function buscarAnalyticsPeriodo(
       receita: 0,
     };
     atual.pedidos += 1;
-    if (p.status === "pago" || p.status === "entregue") {
+    if (pedidoEhVenda(p)) {
       atual.pagos += 1;
-      atual.receita += Number(p.total || 0);
+      atual.receita += valorFaturado(p);
     }
     if (
       p.status === "aguardando_pagamento" ||
