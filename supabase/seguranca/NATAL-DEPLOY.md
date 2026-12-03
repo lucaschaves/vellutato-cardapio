@@ -56,7 +56,7 @@ Onde as coisas rodam:
    Em banco novo (db reset, branch, CI) aplique `seguranca` 10 a 14 **antes** das migrations.
 
 3. **Conferir o banco:** no SQL Editor rode `supabase/seguranca/natal-conferir.sql` (só leitura). Antes do seed
-   (passo 5) a linha "Produtos de Natal cadastrados" mostra **ATENCAO** (0 produtos): isso é esperado. Todas as
+   (passo 6) a linha "Produtos de Natal cadastrados" mostra **ATENCAO** (0 produtos): isso é esperado. Todas as
    outras linhas devem sair **OK**; qualquer **FALTA**: volte ao passo correspondente e não avance.
 
 4. **Republicar a Edge Function `criar-checkout-asaas`** (alterada no Natal: cobra exatamente o `valor_entrada` do
@@ -66,7 +66,12 @@ Onde as coisas rodam:
    npx supabase functions deploy criar-checkout-asaas --project-ref uhaapfxdxivmwhvnuyie
    ```
 
-5. **Preparar o Natal (uma vez só):**
+5. **Publicar o site** (o Render publica sozinho a cada commit na `main`): junte a branch `natal` na `main` (leva junto a Etapa 2) e publique como de costume.
+   Faça um pedido normal de teste (delivery ou retirada): precisa chegar ao pagamento; se falhar, reveja os passos 1 e 4.
+   Atualize **todos** os totens, tablets e PWAs da loja (recarregar / reabrir o app).
+
+6. **Só depois do site no ar: preparar o Natal (uma vez só).** Não faça antes: no site antigo os produtos de Natal
+   apareceriam dentro de Eventos, `/admin/natal` não existe e salvar o produto no admin antigo apaga o peso.
    1. **Seed:** no SQL Editor rode `supabase/seeds/natal_produtos.sql` (categoria "Natal" + 13 produtos com preço,
       descrição e peso). **Uma vez só**: rodar de novo depois de renomear um produto no admin recria o nome antigo.
       Rode o `natal-conferir.sql` de novo: agora **tudo OK** (13 produtos, 3 categorias).
@@ -88,10 +93,6 @@ Onde as coisas rodam:
    3. **Fotos:** no admin abra cada um dos 13 produtos de Natal, envie a foto e salve (o admin exige foto). Confira que
       "Medida (peso / volume)" continua preenchida (300 g, 90 g, 1,6 kg).
    4. **Ligar:** em `/admin/natal` marque **ativo** e escolha **encerra_em**. De fábrica o Natal vem **desligado**.
-
-6. **Publicar o site por último:** junte a branch `natal` na `main` (leva junto a Etapa 2) e publique como de costume.
-   Faça um pedido normal de teste (delivery ou retirada): precisa chegar ao pagamento; se falhar, reveja os passos 1 e 4.
-   Atualize **todos** os totens, tablets e PWAs da loja (recarregar / reabrir o app).
 
 7. **Conferência final:**
    - [ ] Na home do delivery aparece o card de Natal (e o botão "Natal" no cabeçalho).
