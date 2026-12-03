@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useDeliveryCliente } from "../../hooks/useDeliveryCliente";
 import { Button } from "../../components/ui/button";
 import { criarPedidoNatalPublico } from "../../lib/checkoutPublico";
 import { cpfValido, formatarCpf } from "../../lib/deliveryCliente";
@@ -16,6 +17,7 @@ import {
   type HorarioLoja,
 } from "../../lib/natal";
 import { mensagemNomeIncompleto } from "../../lib/nomePessoa";
+import { dadosParaCheckout } from "../../lib/preencherCliente";
 import { supabase } from "../../lib/supabase";
 import { formatarTelefoneBr, telefoneDigitosCompleto } from "../../lib/telefone";
 import { urlDelivery } from "../../lib/urlDelivery";
@@ -73,6 +75,19 @@ export function DeliveryNatalCheckout() {
   const [opcoesApi, setOpcoesHora] = useState<string[]>([]);
   const [percentual, setPercentual] = useState<50 | 100>(50);
   const [enviando, setEnviando] = useState(false);
+
+  // Logado: preenche com a conta, sem passar por cima do que a pessoa já digitou.
+  const { usuario, cliente } = useDeliveryCliente();
+  const chaveConta = usuario ? `${usuario.id}:${cliente?.id ?? ""}` : null;
+  const [contaAplicada, setContaAplicada] = useState<string | null>(null);
+  if (chaveConta && chaveConta !== contaAplicada) {
+    const conta = dadosParaCheckout(cliente, usuario?.email);
+    setContaAplicada(chaveConta);
+    setNome((v) => v || conta.nome);
+    setTelefone((v) => v || conta.telefone);
+    setCpf((v) => v || conta.cpf);
+    setEmail((v) => v || conta.email);
+  }
 
   useEffect(() => {
     let ativo = true;
@@ -348,6 +363,11 @@ export function DeliveryNatalCheckout() {
           Campos com <span className="text-red-700 font-bold">*</span> são
           obrigatórios.
         </p>
+        {cliente && (
+          <p className="text-xs font-semibold text-emerald-800">
+            Preenchemos com os dados da sua conta. Confira antes de pagar.
+          </p>
+        )}
         <Campo label="Nome completo" obrigatorio>
           <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome e sobrenome" />
         </Campo>
