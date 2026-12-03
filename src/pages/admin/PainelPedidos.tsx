@@ -34,6 +34,9 @@ import {
   ifoodMotivosCancelamento,
   type IfoodMotivoCancel,
 } from "../../lib/ifoodAdmin";
+import { ModalConfirmacao } from "../../components/ModalConfirmacao";
+import { registrarRestanteRecebido } from "../../lib/restanteEvento";
+import { cobrancaPendenteEvento, formatarValorBRL } from "../../lib/pedidoEvento";
 import { compararPedidosKds } from "../../lib/pedidoAgendado";
 import { supabase } from "../../lib/supabase";
 
@@ -423,7 +426,12 @@ export function PainelPedidos() {
       | "entregue"
       | "cancelado",
   ) => {
-    console.log("novoStatus", novoStatus);
+    // Entregar com restante em aberto: primeiro confirma o recebimento, para a dívida não sumir.
+    const alvo = pedidos.find((p) => p.id === pedidoId);
+    if (novoStatus === "entregue" && alvo && cobrancaPendenteEvento(alvo)) {
+      setRestante({ pedido: alvo, entregar: true });
+      return;
+    }
     const { error } = await supabase
       .from("pedidos")
       .update({ status: novoStatus })
@@ -436,6 +444,26 @@ export function PainelPedidos() {
     toast.success("Status atualizado!");
 
     void dispararNotificacaoStatusPedido(pedidoId, novoStatus);
+  };
+
+  const receberRestante = async () => {
+    if (!restante) return;
+    setRecebendo(true);
+    const { pedido, entregar } = restante;
+    const erro = await registrarRestanteRecebido(pedido);
+    setRecebendo(false);
+    if (erro) {
+      toast.error(erro);
+      return;
+    }
+    setRestante(null);
+    toast.success("Restante registrado como recebido.");
+    if (entregar) {
+      const { error } = await supabase.from("pedidos").update({ status: "entregue" }).eq("id", pedido.id);
+      if (error) toast.error(`Erro ao atualizar: ${error.message}`);
+      else void dispararNotificacaoStatusPedido(pedido.id, "entregue");
+    }
+    void carregarPedidosAtivos();
   };
 
   const abrirModalWhatsApp = (pedido: PedidoKds) => {
@@ -558,6 +586,8 @@ export function PainelPedidos() {
   // Separação em colunas (Kanban) — agendados primeiro, por horário
   const [agoraTick, setAgoraTick] = useState(() => Date.now());
   const [fila, setFila] = useState<"operacao" | "eventos">("operacao");
+  const [restante, setRestante] = useState<{ pedido: PedidoKds; entregar: boolean } | null>(null);
+  const [recebendo, setRecebendo] = useState(false);
   useEffect(() => {
     const id = window.setInterval(() => setAgoraTick(Date.now()), 30_000);
     return () => window.clearInterval(id);
@@ -587,6 +617,7 @@ export function PainelPedidos() {
     onChat: abrirChatCliente,
     onCancelar: cancelarPedido,
     onAtualizarStatus: atualizarStatus,
+    onReceberRestante: (pedido: PedidoKds) => setRestante({ pedido, entregar: false }),
     onCopiarNome: copiarNomeCliente,
     onCopiarTelefone: copiarTelefoneCliente,
     onCopiarEndereco: copiarEnderecoEntrega,
@@ -855,6 +886,21 @@ export function PainelPedidos() {
           </>
         )}
       </AnimatePresence>
+      <ModalConfirmacao
+        aberto={Boolean(restante)}
+        titulo="Receber o restante"
+        mensagem={
+          restante
+            ? `Pedido #${restante.pedido.sequencia_pedido}: confirma que recebeu ${formatarValorBRL(cobrancaPendenteEvento(restante.pedido)?.restante ?? 0)}${restante.entregar ? " e entregou o pedido" : ""}?`
+            : ""
+        }
+        textoConfirmar="Sim, recebi"
+        textoCancelar="Ainda não"
+        varianteConfirmar="default"
+        carregando={recebendo}
+        aoConfirmar={() => void receberRestante()}
+        aoCancelar={() => setRestante(null)}
+      />
     </AdminPageShell>
   );
 }

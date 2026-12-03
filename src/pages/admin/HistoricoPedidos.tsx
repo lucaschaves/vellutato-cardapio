@@ -30,6 +30,9 @@ import {
   STATUS_PEDIDO_LABEL,
   type PeriodoRelatorio,
 } from "../../lib/pedidosAdmin";
+import { rotuloDiaHoraAgendada, situacaoPagamentoEvento } from "../../lib/encomenda";
+import { cobrancaPendenteEvento } from "../../lib/pedidoEvento";
+import { registrarRestanteRecebido } from "../../lib/restanteEvento";
 import { supabase } from "../../lib/supabase";
 
 interface ItemHistorico {
@@ -61,6 +64,15 @@ interface PedidoHistorico {
   acrescimo_clima: number | null;
   subtotal_itens: number | null;
   criado_em: string;
+  status_pagamento: string | null;
+  agendado_para: string | null;
+  evento_json: {
+    colecao?: string | null;
+    percentual_entrada?: number;
+    valor_entrada?: number;
+    valor_restante?: number;
+    restante_recebido_em?: string;
+  } | null;
   cupons: { codigo: string; tipo: string; valor: number } | null;
   pedido_itens: ItemHistorico[];
 }
@@ -80,6 +92,13 @@ const FILTROS_STATUS = [
   { id: "entregue", label: "Entregue" },
   { id: "pago", label: "Pago" },
   { id: "cancelado", label: "Cancelado" },
+];
+
+const FILTROS_ENCOMENDA = [
+  { id: "todas", label: "Todos os pedidos" },
+  { id: "natal", label: "Natal" },
+  { id: "eventos", label: "Eventos" },
+  { id: "falta", label: "Falta receber o restante" },
 ];
 
 const ITENS_POR_PAGINA = 10;
@@ -112,6 +131,8 @@ export function HistoricoPedidos() {
   const [termoBusca, setTermoBusca] = useState("");
   const [periodo, setPeriodo] = useState<PeriodoRelatorio>("hoje");
   const [filtroStatus, setFiltroStatus] = useState("todos");
+  const [filtroEncomenda, setFiltroEncomenda] = useState("todas");
+  const [recebendo, setRecebendo] = useState<string | null>(null);
   const [expandidoId, setExpandidoId] = useState<string | null>(null);
   const [pagina, setPagina] = useState(1);
 
@@ -126,6 +147,7 @@ export function HistoricoPedidos() {
           id, sequencia_pedido, cliente_nome, cliente_celular, cliente_id,
           identificador, origem, status, total, valor_total, desconto_aplicado,
           taxa_entrega, desconto_frete, acrescimo_clima, subtotal_itens, criado_em,
+          status_pagamento, agendado_para, evento_json,
           cupons!cupom_id ( codigo, tipo, valor ),
           pedido_itens (
             id, quantidade, preco_unitario, observacoes,
@@ -140,7 +162,12 @@ export function HistoricoPedidos() {
         .order("criado_em", { ascending: false })
         .limit(500);
 
-      const inicio = obterInicioPeriodo(periodo);
+      // Encomendas são feitas dias antes: ao filtrar por elas, o período não corta.
+      const inicio = filtroEncomenda === "todas" ? obterInicioPeriodo(periodo) : null;
+      if (filtroEncomenda !== "todas") query = query.eq("origem", "evento");
+      if (filtroEncomenda === "falta") query = query.eq("status_pagamento", "sinal");
+      if (filtroEncomenda === "natal") query = query.eq("evento_json->>colecao", "natal");
+      if (filtroEncomenda === "eventos") query = query.is("evento_json->>colecao", null);
       if (inicio) {
         query = query.gte("criado_em", inicio);
       }
@@ -165,7 +192,7 @@ export function HistoricoPedidos() {
     } finally {
       setCarregando(false);
     }
-  }, [filtroStatus, periodo]);
+  }, [filtroStatus, periodo, filtroEncomenda]);
 
   useEffect(() => {
     void carregarHistorico();
@@ -174,7 +201,7 @@ export function HistoricoPedidos() {
   useEffect(() => {
     setPagina(1);
     setExpandidoId(null);
-  }, [termoBusca, periodo, filtroStatus]);
+  }, [termoBusca, periodo, filtroStatus, filtroEncomenda]);
 
   const pedidosFiltrados = useMemo(() => {
     const termo = termoBusca.trim().toLowerCase();
@@ -213,6 +240,17 @@ export function HistoricoPedidos() {
     () => gerarPaginasVisiveis(pagina, totalPaginas),
     [pagina, totalPaginas],
   );
+
+  const receberRestante = async (pedido: PedidoHistorico) => {
+    const valor = formatarMoeda(cobrancaPendenteEvento(pedido)?.restante ?? 0);
+    if (!window.confirm(`Confirma que recebeu ${valor} do pedido #${pedido.sequencia_pedido}?`)) return;
+    setRecebendo(pedido.id);
+    const erro = await registrarRestanteRecebido(pedido);
+    setRecebendo(null);
+    if (erro) toast.error(erro);
+    else toast.success("Restante registrado como recebido.");
+    void carregarHistorico();
+  };
 
   const irParaPagina = (nova: number) => {
     setPagina(Math.min(totalPaginas, Math.max(1, nova)));
@@ -258,6 +296,18 @@ export function HistoricoPedidos() {
               </button>
             ))}
           </div>
+          <select
+            aria-label="Tipo de pedido"
+            value={filtroEncomenda}
+            onChange={(e) => setFiltroEncomenda(e.target.value)}
+            className="h-10 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-[#1a1815] px-3 text-sm text-gray-900 dark:text-white"
+          >
+            {FILTROS_ENCOMENDA.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.label}
+              </option>
+            ))}
+          </select>
           <select
             value={filtroStatus}
             onChange={(evento) => setFiltroStatus(evento.target.value)}
@@ -351,6 +401,16 @@ export function HistoricoPedidos() {
                               <Badge variant="outline" className="text-[10px]">
                                 {pedido.identificador}
                               </Badge>
+                              {pedido.origem === "evento" && (
+                                <Badge className="bg-amber-100 text-amber-900 border-0 text-[10px]">
+                                  {pedido.evento_json?.colecao === "natal" ? "Natal" : "Evento"}
+                                </Badge>
+                              )}
+                              {cobrancaPendenteEvento(pedido) && (
+                                <Badge className="bg-red-600 text-white border-0 text-[10px]">
+                                  Falta {formatarMoeda(cobrancaPendenteEvento(pedido)?.restante ?? 0)}
+                                </Badge>
+                              )}
                               {pedido.cupons && (
                                 <Badge className="bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-300 border-0 text-[10px]">
                                   {pedido.cupons.codigo}
@@ -415,6 +475,28 @@ export function HistoricoPedidos() {
                             className="bg-gray-50/80 dark:bg-[#1a1815] p-4"
                           >
                             <div className="space-y-3">
+                              {situacaoPagamentoEvento(pedido) && (
+                                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
+                                  <div>
+                                    {pedido.agendado_para && (
+                                      <p className="font-bold">
+                                        Retirada: {rotuloDiaHoraAgendada(pedido.agendado_para)}
+                                      </p>
+                                    )}
+                                    <p>{situacaoPagamentoEvento(pedido)?.texto}</p>
+                                  </div>
+                                  {situacaoPagamentoEvento(pedido)?.pendente && pedido.status !== "cancelado" && (
+                                    <button
+                                      type="button"
+                                      disabled={recebendo === pedido.id}
+                                      onClick={() => void receberRestante(pedido)}
+                                      className="rounded-lg bg-red-700 px-4 py-2 font-bold text-white disabled:opacity-50"
+                                    >
+                                      Recebi o restante
+                                    </button>
+                                  )}
+                                </div>
+                              )}
                               <div className="text-sm text-gray-600 dark:text-gray-400 space-y-1 rounded-xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-surface-dark p-3">
                                 <p className="flex justify-between gap-4">
                                   <span>Produtos</span>

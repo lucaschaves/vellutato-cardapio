@@ -22,10 +22,10 @@ import {
 import {
   minutosAteAgendado,
   pedidoAgendadoEmAlerta,
-  rotuloHoraAgendada,
 } from "../../lib/pedidoAgendado";
 
-import { rotuloCobrarNaRetirada } from "../../lib/pedidoEvento";
+import { rotuloDiaHoraAgendada } from "../../lib/encomenda";
+import { cobrancaPendenteEvento, rotuloCobrarNaRetirada } from "../../lib/pedidoEvento";
 
 export interface EscolhaComboPedidoKds {
   nome_grupo: string;
@@ -324,6 +324,8 @@ export type CardPedidoKdsProps = {
   onWhatsApp: (pedido: PedidoKds) => void | Promise<void>;
   onChat: (pedido: PedidoKds) => void | Promise<void>;
   onCancelar: (pedido: PedidoKds) => void | Promise<void>;
+  /** Registra o pagamento do restante de um pedido com sinal. */
+  onReceberRestante?: (pedido: PedidoKds) => void;
   onAtualizarStatus: (
     id: string,
     status: StatusAtualizavelKds,
@@ -343,6 +345,7 @@ export const CardPedidoKds = memo(function CardPedidoKds({
   onWhatsApp,
   onChat,
   onCancelar,
+  onReceberRestante,
   onAtualizarStatus,
   onCopiarNome,
   onCopiarTelefone,
@@ -387,8 +390,8 @@ export const CardPedidoKds = memo(function CardPedidoKds({
                   : "text-sky-700 dark:text-sky-300"
               }`}
             >
-              {pedido.modalidade === "retirada" ? "Retirada" : "Entrega"} às{" "}
-              {rotuloHoraAgendada(pedido.agendado_para)}
+              {pedido.modalidade === "retirada" ? "Retirada" : "Entrega"}{" "}
+              {rotuloDiaHoraAgendada(pedido.agendado_para, new Date(agoraTick))}
               {emAlerta && minAte != null
                 ? minAte <= 0
                   ? " · agora!"
@@ -567,6 +570,15 @@ export const CardPedidoKds = memo(function CardPedidoKds({
       </div>
 
       <div className="pt-1 flex gap-2 flex-col">
+        {onReceberRestante && cobrancaPendenteEvento(pedido) && (
+          <button
+            type="button"
+            onClick={() => onReceberRestante(pedido)}
+            className="w-full rounded-lg border-2 border-red-600 bg-white py-2 text-sm font-bold text-red-700 hover:bg-red-50 dark:bg-transparent"
+          >
+            Recebi o restante
+          </button>
+        )}
         {pedido.status === "pendente" && (
           <button
             onClick={() => onAtualizarStatus(pedido.id, "em_producao")}

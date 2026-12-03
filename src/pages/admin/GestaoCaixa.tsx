@@ -8,6 +8,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { AdminPageShell } from "../../components/AdminPageShell";
+import { podeFecharNoCaixa } from "../../lib/encomenda";
 import { supabase } from "../../lib/supabase";
 
 import { Button } from "../../components/ui/button";
@@ -125,12 +126,13 @@ export function GestaoCaixa() {
       setCarregando(true);
       const { data, error } = await supabase
         .from("pedidos")
-        .select("id, origem, identificador, cliente_nome, total, status")
+        .select("id, origem, identificador, cliente_nome, total, status, status_pagamento, agendado_para")
         .not("status", "in", '("pago","cancelado")');
 
       if (error) throw error;
 
-      setContas(agruparPorCanal(data || []));
+      // Encomendas futuras, sem pagamento ou com restante a receber não são contas a fechar.
+      setContas(agruparPorCanal((data || []).filter((p) => podeFecharNoCaixa(p))));
     } catch (erro: unknown) {
       const msg = erro instanceof Error ? erro.message : "Erro desconhecido";
       console.error("[ERRO - CAIXA]", msg);
@@ -206,18 +208,19 @@ export function GestaoCaixa() {
 
       const { data, error } = await supabase
         .from("pedidos")
-        .select("id")
+        .select("id, status, status_pagamento, agendado_para")
         .not("status", "in", '("pago","cancelado")');
 
       if (error) throw error;
-      if (!data?.length) return;
+      const fechaveis = (data || []).filter((p) => podeFecharNoCaixa(p));
+      if (!fechaveis.length) return;
 
       const { error: updErr } = await supabase
         .from("pedidos")
         .update({ status: "pago" })
         .in(
           "id",
-          data.map((p) => p.id),
+          fechaveis.map((p) => p.id),
         );
 
       if (updErr) throw updErr;
