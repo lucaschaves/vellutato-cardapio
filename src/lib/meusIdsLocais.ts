@@ -66,3 +66,9 @@ export function apagarConversaLocal(): void {
 export function lerConversaLocal(): string | null {
   return comoId(ler(CHAVE_CONVERSA));
 }
+
+/** Tira do aparelho os pedidos informados (ex.: ao sair do acesso por celular e CPF). */
+export function removerPedidosLocais(ids: string[]): void {
+  const fora = new Set(ids.map((id) => id.toLowerCase()));
+  gravar(CHAVE_PEDIDOS, JSON.stringify(listarPedidosLocais().filter((id) => !fora.has(id))));
+}

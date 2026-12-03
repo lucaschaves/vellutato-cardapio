@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dadosParaCheckout } from "./preencherCliente";
+import { dadosParaCheckout, preferirConta } from "./preencherCliente";
 
 describe("dadosParaCheckout", () => {
   it("usa o cadastro, já formatado", () => {
@@ -15,5 +15,16 @@ describe("dadosParaCheckout", () => {
       nome: "Maria Silva", telefone: "", cpf: "", email: "login@example.com",
     });
     expect(dadosParaCheckout(null, null)).toEqual({ nome: "", telefone: "", cpf: "", email: "" });
+  });
+});
+
+describe("preferirConta", () => {
+  it("a conta vence o que veio do aparelho, mas não o que a pessoa digitou", () => {
+    expect(preferirConta("", "", "Maria Conta")).toBe("Maria Conta");
+    expect(preferirConta("Maria Aparelho", "Maria Aparelho", "Maria Conta")).toBe("Maria Conta");
+    expect(preferirConta("Digitado", "Maria Aparelho", "Maria Conta")).toBe("Digitado");
+  });
+  it("conta sem o dado não apaga o campo", () => {
+    expect(preferirConta("Maria Aparelho", "Maria Aparelho", "")).toBe("Maria Aparelho");
   });
 });

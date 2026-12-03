@@ -20,3 +20,8 @@ export function dadosParaCheckout(
     email: cliente?.email?.trim() || emailLogin?.trim() || "",
   };
 }
+
+/** Valor do campo quando a conta chega: ela troca o que veio do aparelho, nunca o que a pessoa digitou. */
+export function preferirConta(atual: string, doAparelho: string, daConta: string): string {
+  return daConta && (atual === "" || atual === doAparelho) ? daConta : atual;
+}

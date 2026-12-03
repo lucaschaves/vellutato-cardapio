@@ -8,6 +8,7 @@ import { ModalConfirmacao } from "../../components/ModalConfirmacao";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { useDeliveryCliente } from "../../hooks/useDeliveryCliente";
+import { cpfDaEntrada } from "../../lib/entradaCelular";
 import { useRevalidarCupomCarrinho } from "../../hooks/useRevalidarCupomCarrinho";
 import {
   buscarCuponsDoCliente,
@@ -181,7 +182,7 @@ export function DeliveryCheckout() {
   const [usarNovoEndereco, setUsarNovoEndereco] = useState(
     () => !!lerEnderecoDeliveryLocal(),
   );
-  const [cpfNota, setCpfNota] = useState("");
+  const [cpfNota, setCpfNota] = useState(cpfDaEntrada);
   const [guestNome, setGuestNome] = useState(
     () => lerGuestDeliveryLocal()?.nome ?? "",
   );
