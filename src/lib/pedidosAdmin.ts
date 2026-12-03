@@ -81,3 +81,31 @@ export function obterValorPedido(pedido: { total?: number | null }): number {
 export function pedidoContaComoVenda(status: string): boolean {
   return STATUS_VENDA_CONCLUIDA.has(status);
 }
+
+type PedidoFaturavel = {
+  origem?: string | null;
+  status_pagamento?: string | null;
+  total?: number | null;
+  evento_json?: { valor_entrada?: number | string | null } | null;
+};
+
+/**
+ * Quanto do pedido já entrou. Em Eventos/Natal: com sinal, só a entrada; sem pagamento, nada.
+ * Nos outros canais vale o total, como antes.
+ */
+export function valorFaturado(pedido: PedidoFaturavel): number {
+  const total = obterValorPedido(pedido);
+  if (pedido.origem !== "evento") return total;
+  if (pedido.status_pagamento === "aguardando") return 0;
+  if (pedido.status_pagamento !== "sinal") return total;
+  const entrada = Number(pedido.evento_json?.valor_entrada);
+  return entrada > 0 && entrada <= total ? entrada : Math.round(total * 50) / 100;
+}
+
+/** Venda concluída. Encomenda sem pagamento não é venda, mesmo que o status diga "pago". */
+export function pedidoEhVenda(
+  pedido: PedidoFaturavel & { status: string },
+): boolean {
+  if (pedido.origem === "evento" && pedido.status_pagamento === "aguardando") return false;
+  return pedidoContaComoVenda(pedido.status);
+}

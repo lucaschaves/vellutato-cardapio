@@ -34,8 +34,9 @@ import {
   formatarMoeda,
   obterInicioPeriodo,
   obterValorPedido,
+  pedidoEhVenda,
+  valorFaturado,
   ORIGEM_PEDIDO_LABEL,
-  pedidoContaComoVenda,
   type PeriodoRelatorio,
 } from "../../lib/pedidosAdmin";
 import {
@@ -51,6 +52,8 @@ interface ItemDashboard {
 }
 
 interface PedidoDashboard {
+  status_pagamento?: string | null;
+  evento_json?: { valor_entrada?: number | null } | null;
   id: string;
   status: string;
   total: number | null;
@@ -197,7 +200,7 @@ export function Dashboard() {
         .from("pedidos")
         .select(
           `
-          id, status, total, desconto_aplicado, origem, criado_em,
+          id, status, total, desconto_aplicado, origem, criado_em, status_pagamento, evento_json,
           cupom_id, cliente_id,
           cupons!cupom_id ( codigo ),
           clientes ( nome, eh_teste ),
@@ -289,18 +292,18 @@ export function Dashboard() {
 
   const metricas = useMemo(() => {
     const vendas = pedidos.filter((pedido) =>
-      pedidoContaComoVenda(pedido.status),
+      pedidoEhVenda(pedido),
     );
     const cancelados = pedidos.filter(
       (pedido) => pedido.status === "cancelado",
     );
     const emAberto = pedidos.filter(
       (pedido) =>
-        !pedidoContaComoVenda(pedido.status) && pedido.status !== "cancelado",
+        !pedidoEhVenda(pedido) && pedido.status !== "cancelado",
     );
 
     const receitaTotal = vendas.reduce(
-      (acc, pedido) => acc + obterValorPedido(pedido),
+      (acc, pedido) => acc + valorFaturado(pedido),
       0,
     );
     const ticketMedio = vendas.length > 0 ? receitaTotal / vendas.length : 0;
@@ -309,6 +312,9 @@ export function Dashboard() {
     const vendasPorNome = new Map<string, number>();
 
     vendas.forEach((pedido) => {
+      // com sinal, o produto fatura na mesma proporção do que já entrou
+      const total = obterValorPedido(pedido);
+      const parte = total > 0 ? valorFaturado(pedido) / total : 1;
       pedido.pedido_itens.forEach((item) => {
         const nome = item.produtos?.nome || "Produto sem nome";
         const atual = rankingMap.get(nome) || {
@@ -317,7 +323,7 @@ export function Dashboard() {
           receita: 0,
         };
         atual.quantidade += item.quantidade;
-        atual.receita += item.quantidade * Number(item.preco_unitario || 0);
+        atual.receita += item.quantidade * Number(item.preco_unitario || 0) * parte;
         rankingMap.set(nome, atual);
         vendasPorNome.set(
           nome.toLowerCase(),
@@ -347,7 +353,7 @@ export function Dashboard() {
         ticket: 0,
       };
       atual.pedidos += 1;
-      atual.receita += obterValorPedido(pedido);
+      atual.receita += valorFaturado(pedido);
       canalMap.set(origem, atual);
     });
     const receitaPorCanal = Array.from(canalMap.values())
@@ -362,7 +368,7 @@ export function Dashboard() {
     const vendasPorDia = vendas.reduce<Record<string, number>>(
       (acc, pedido) => {
         const chave = obterChaveDia(pedido.criado_em);
-        acc[chave] = (acc[chave] || 0) + obterValorPedido(pedido);
+        acc[chave] = (acc[chave] || 0) + valorFaturado(pedido);
         return acc;
       },
       {},
@@ -411,7 +417,7 @@ export function Dashboard() {
         receita: 0,
       };
       atual.pedidos += 1;
-      atual.receita += obterValorPedido(pedido);
+      atual.receita += valorFaturado(pedido);
       clienteMap.set(nome, atual);
     });
 
@@ -445,9 +451,9 @@ export function Dashboard() {
       return { receita: null, pedidos: null, ticket: null };
     }
     const vendasAnt = pedidosAnteriores.filter((p) =>
-      pedidoContaComoVenda(p.status),
+      pedidoEhVenda(p),
     );
-    const receitaAnt = vendasAnt.reduce((a, p) => a + obterValorPedido(p), 0);
+    const receitaAnt = vendasAnt.reduce((a, p) => a + valorFaturado(p), 0);
     const ticketAnt = vendasAnt.length > 0 ? receitaAnt / vendasAnt.length : 0;
     return {
       receita: calcularVariacao(metricas.receitaTotal, receitaAnt),
