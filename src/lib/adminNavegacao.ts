@@ -9,6 +9,7 @@ import {
   Clock,
   FolderTree,
   GitBranch,
+  Gift,
   History,
   IceCream,
   KeyRound,
@@ -166,6 +167,7 @@ export const SECOES_NAVEGACAO_ADMIN: readonly SecaoNavAdmin[] = [
     itens: [
       { to: "/admin/catalogo", rotulo: "Catálogo", icone: ChefHat },
       { to: "/admin/categorias", rotulo: "Categorias", icone: FolderTree },
+      { to: "/admin/natal", rotulo: "Natal", icone: Gift },
       { to: "/admin/adicionais", rotulo: "Adicionais", icone: IceCream },
       { to: "/admin/combos", rotulo: "Combos", icone: Layers },
       { to: "/admin/estoque", rotulo: "Estoque cardápio", icone: Package },

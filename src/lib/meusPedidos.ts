@@ -1,5 +1,6 @@
-import { supabase } from "./supabase";
-import { normalizarTelefoneParaSalvar } from "./telefone";
+import { listarPedidosLocais } from "./meusIdsLocais";
+import { emModoToten } from "./modoCardapio";
+import { listarPedidosPublicos } from "./pedidosPublicos";
 
 export interface ItemMeuPedido {
   quantidade: number;
@@ -18,22 +19,24 @@ export interface MeuPedido {
   itens: ItemMeuPedido[];
 }
 
-export async function buscarMeusPedidos(
-  celular: string,
-): Promise<MeuPedido[]> {
-  const celularNormalizado = normalizarTelefoneParaSalvar(celular);
-  if (celularNormalizado.length < 10) {
-    return [];
-  }
-
-  const { data, error } = await supabase.rpc("buscar_meus_pedidos", {
-    p_celular: celularNormalizado,
-  });
-
-  if (error) throw new Error(error.message);
-  if (!data || !Array.isArray(data)) return [];
-
-  return data as MeuPedido[];
+/** Pedidos feitos neste aparelho. No totem, que é compartilhado, nunca lista. */
+export async function buscarMeusPedidos(): Promise<MeuPedido[]> {
+  if (emModoToten()) return [];
+  const lista = await listarPedidosPublicos(listarPedidosLocais());
+  return lista.map((p) => ({
+    id: p.id,
+    sequencia_pedido: p.sequencia_pedido,
+    status: p.status,
+    total: p.total,
+    identificador: p.identificador,
+    criado_em: p.criado_em,
+    desconto_aplicado: p.desconto_aplicado,
+    itens: p.pedido_itens.map((i) => ({
+      quantidade: i.quantidade,
+      nome: i.produtos?.nome || "Item",
+      observacoes: i.observacoes,
+    })),
+  }));
 }
 
 export const STATUS_PEDIDO_CLIENTE: Record<string, string> = {

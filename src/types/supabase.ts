@@ -1443,6 +1443,48 @@ export type Database = {
         }
         Relationships: []
       }
+      natal_categorias: {
+        Row: {
+          id: string
+          nome: string
+          ordem: number
+        }
+        Insert: {
+          id?: string
+          nome: string
+          ordem?: number
+        }
+        Update: {
+          id?: string
+          nome?: string
+          ordem?: number
+        }
+        Relationships: []
+      }
+      natal_config: {
+        Row: {
+          ativo: boolean
+          dias_uteis_prazo: number
+          encerra_em: string | null
+          id: boolean
+          retirada_ate: string
+        }
+        Insert: {
+          ativo?: boolean
+          dias_uteis_prazo?: number
+          encerra_em?: string | null
+          id?: boolean
+          retirada_ate?: string
+        }
+        Update: {
+          ativo?: boolean
+          dias_uteis_prazo?: number
+          encerra_em?: string | null
+          id?: boolean
+          retirada_ate?: string
+        }
+        Relationships: []
+      }
       pedido_cupons: {
         Row: {
           cupom_id: string
@@ -1921,6 +1963,8 @@ export type Database = {
           adicional_obrigatorio: boolean
           ativo: boolean
           canal_evento: boolean
+          colecao_evento: string
+          natal_categoria_id: string | null
           categoria_id: string
           evento_descontos: Json
           evento_dias_antecedencia: number
@@ -1962,6 +2006,8 @@ export type Database = {
           adicional_obrigatorio?: boolean
           ativo?: boolean
           canal_evento?: boolean
+          colecao_evento?: string
+          natal_categoria_id?: string | null
           categoria_id: string
           evento_descontos?: Json
           evento_dias_antecedencia?: number
@@ -2003,6 +2049,8 @@ export type Database = {
           adicional_obrigatorio?: boolean
           ativo?: boolean
           canal_evento?: boolean
+          colecao_evento?: string
+          natal_categoria_id?: string | null
           categoria_id?: string
           evento_descontos?: Json
           evento_dias_antecedencia?: number
@@ -2474,6 +2522,24 @@ export type Database = {
             }
             Returns: string
           }
+      proximo_dia_retirada: {
+        Args: { p_a_partir_de: string; p_dias: number }
+        Returns: string
+      }
+      criar_pedido_natal_publico: {
+        Args: {
+          p_cliente_celular: string
+          p_cliente_nome: string
+          p_cpf: string
+          p_data_retirada: string
+          p_email?: string
+          p_horario: string
+          p_itens: Json
+          p_percentual_entrada: number
+          p_quem_retira: string
+        }
+        Returns: Json
+      }
       processar_pedido_pos_criacao: {
         Args: { p_cupom_id?: string; p_pedido_id: string }
         Returns: undefined

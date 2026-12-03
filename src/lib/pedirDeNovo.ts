@@ -1,7 +1,6 @@
 import { toast } from "sonner";
-import type { ItemPedidoDelivery } from "./deliveryPedido";
+import { buscarPedidoDelivery, type ItemPedidoDelivery } from "./deliveryPedido";
 import { produtoEstaEsgotado } from "./estoque";
-import { supabase } from "./supabase";
 import {
   useCartStore,
   type AdicionalSelecionado,
@@ -57,16 +56,7 @@ const SELECT_ITENS_RECOMPRA = `
 export async function buscarItensPedidoParaRecompra(
   pedidoId: string,
 ): Promise<ItemPedidoParaRecompra[]> {
-  const { data, error } = await supabase
-    .from("pedidos")
-    .select(`pedido_itens ( ${SELECT_ITENS_RECOMPRA} )`)
-    .eq("id", pedidoId)
-    .single();
-  if (error) throw new Error(error.message);
-  const itens = (
-    data as unknown as { pedido_itens?: ItemPedidoParaRecompra[] } | null
-  )?.pedido_itens;
-  return itens ?? [];
+  return (await buscarPedidoDelivery(pedidoId)).pedido_itens as ItemPedidoParaRecompra[];
 }
 
 /** Reconstrói a sacola a partir dos itens de um pedido anterior. */

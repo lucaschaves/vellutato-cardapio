@@ -5,6 +5,12 @@ import {
 } from "./errosCliente";
 import { supabase } from "./supabase";
 import type { ItemPedidoCompleto } from "./pedidos";
+import {
+  obterCupomRetornoPublico,
+  obterPedidoPublico,
+  type CupomRetorno,
+  type PedidoPublico,
+} from "./pedidosPublicos";
 
 export type ModalidadeDelivery = "entrega" | "retirada";
 export type StatusPagamentoDelivery = "aguardando" | "pago" | "na_loja";
@@ -254,66 +260,18 @@ export interface ItemPedidoDelivery {
   }>;
 }
 
-export async function buscarPedidoDelivery(pedidoId: string) {
-  const { data, error } = await supabase
-    .from("pedidos")
-    .select(
-      `
-      id, sequencia_pedido, status, origem, modalidade, status_pagamento,
-      identificador, cliente_nome, cliente_celular, total, valor_total, taxa_entrega,
-      subtotal_itens, tracking_url, voa_order_id, criado_em, endereco_json,
-      asaas_checkout_id, cpf_nota, cliente_id, desconto_aplicado, agendado_para,
-      clientes ( email ),
-      pedido_itens (
-        id, produto_id, quantidade, preco_unitario, observacoes, modo_consumo,
-        produtos (
-          nome, imagem_url, preco, preco_promocional, em_promocao,
-          disponibilidade, controlar_estoque, quantidade_estoque
-        ),
-        pedido_item_adicionais (
-          adicional_id, preco_aplicado,
-          adicionais ( nome )
-        ),
-        pedido_item_combo_escolhas (
-          grupo_id, produto_escolhido_id, nome_grupo, nome_produto, delta_preco
-        )
-      )
-    `,
-    )
-    .eq("id", pedidoId)
-    .single();
-
-  if (error) throw new Error(error.message);
-  return data as typeof data & {
-    pedido_itens: ItemPedidoDelivery[];
-    agendado_para: string | null;
-  };
+export async function buscarPedidoDelivery(pedidoId: string): Promise<PedidoPublico> {
+  const pedido = await obterPedidoPublico(pedidoId);
+  if (!pedido) throw new Error("Pedido não encontrado.");
+  return pedido;
 }
 
 /** Cupom de retorno gerado a partir deste pedido (se existir). */
-export async function buscarCupomRetornoDoPedido(
-  pedidoId: string,
-): Promise<{ codigo: string; validade: string | null; ativo: boolean } | null> {
-  const { data, error } = await supabase
-    .from("cupons")
-    .select("codigo, validade, ativo, usos, limite_uso")
-    .eq("pedido_origem_id", pedidoId)
-    .maybeSingle();
-  if (error) {
-    console.warn("[CUPOM] retorno:", error.message);
+export async function buscarCupomRetornoDoPedido(pedidoId: string): Promise<CupomRetorno | null> {
+  try {
+    return await obterCupomRetornoPublico(pedidoId);
+  } catch (e) {
+    console.warn("[CUPOM] retorno:", e instanceof Error ? e.message : e);
     return null;
   }
-  if (!data) return null;
-  const usos = Number(data.usos ?? 0);
-  const limite = data.limite_uso;
-  if (!data.ativo) return { ...data, ativo: false };
-  if (limite != null && usos >= limite) return { ...data, ativo: false };
-  if (data.validade && new Date(data.validade).getTime() < Date.now()) {
-    return { ...data, ativo: false };
-  }
-  return {
-    codigo: data.codigo,
-    validade: data.validade,
-    ativo: true,
-  };
 }

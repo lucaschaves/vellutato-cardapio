@@ -17,7 +17,6 @@ import { BotaoInstalarPwa } from "../../components/BotaoInstalarPwa";
 import { InputTelaCheia } from "../../components/InputTelaCheia";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { useTelaCheia } from "../../hooks/useTelaCheia";
-import { buscarClientePorCelular } from "../../lib/clientes";
 import {
   salvarTipoConsumo,
   type ModoConsumoItem,
@@ -81,9 +80,6 @@ export function BemVindo() {
     () => localStorage.getItem("cliente_nome") || "",
   );
   const [celular, setCelular] = useState(() => lerCelularLocalStorage());
-  const [buscandoCliente, setBuscandoCliente] = useState(false);
-  const [clienteReconhecido, setClienteReconhecido] = useState(false);
-  const ultimoCelularBuscado = useRef("");
   const isMobile = useIsMobile();
   const { telaCheia, alternarTelaCheia } = useTelaCheia();
   const cardTotem = modoToten && !isMobile;
@@ -131,53 +127,6 @@ export function BemVindo() {
 
   const aoTerminarVideo = () => {
     setIndiceVideo((i) => (i + 1) % PLAYLIST_DIVULGACAO.length);
-  };
-
-  const reconhecerClientePorTelefone = async (celularFormatado: string) => {
-    if (!telefoneDigitosCompleto(celularFormatado)) {
-      setClienteReconhecido(false);
-      return;
-    }
-    if (ultimoCelularBuscado.current === celularFormatado) return;
-    ultimoCelularBuscado.current = celularFormatado;
-
-    try {
-      setBuscandoCliente(true);
-      const cliente = await buscarClientePorCelular(celularFormatado);
-      if (cliente) {
-        setNome(cliente.nome);
-        setClienteReconhecido(true);
-        const primeiroNome = cliente.nome.split(" ")[0];
-        toast.success(`Bem-vindo(a) de volta, ${primeiroNome}!`);
-      } else {
-        setClienteReconhecido(false);
-      }
-    } catch {
-      setClienteReconhecido(false);
-    } finally {
-      setBuscandoCliente(false);
-    }
-  };
-
-  // Fora do totem, o celular salvo identifica o cliente: ao abrir o site,
-  // rebusca nome (e demais dados) no sistema, que podem ter mudado.
-  useEffect(() => {
-    if (modoToten) return;
-    const salvo = lerCelularLocalStorage();
-    if (telefoneDigitosCompleto(salvo)) {
-      void reconhecerClientePorTelefone(salvo);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [modoToten]);
-
-  const handleCelularChange = (valor: string) => {
-    setCelular(valor);
-    if (!telefoneDigitosCompleto(valor)) {
-      setClienteReconhecido(false);
-      ultimoCelularBuscado.current = "";
-      return;
-    }
-    void reconhecerClientePorTelefone(valor);
   };
 
   const podeContinuar =
@@ -356,8 +305,7 @@ export function BemVindo() {
                       className="text-cookie-primary shrink-0 mt-0.5"
                     />
                     <span>
-                      Identifique-se para desbloquear cupons e descontos
-                      exclusivos. Opcional.
+                      Seu nome e celular vão junto no pedido. Opcional.
                     </span>
                   </p>
                 </div>
@@ -374,19 +322,9 @@ export function BemVindo() {
                     maxLength={15}
                     placeholder="(00) 00000-0000"
                     value={celular}
-                    onValorChange={handleCelularChange}
+                    onValorChange={setCelular}
                     className="w-full px-4 py-3.5 text-base rounded-xl border border-gray-200 dark:border-[#323438] bg-gray-50 dark:bg-[#121212] text-gray-900 dark:text-white focus:ring-2 focus:ring-cookie-primary focus:border-transparent transition-all outline-none"
                   />
-                  {buscandoCliente && (
-                    <p className="text-xs text-gray-500 mt-1.5">
-                      Buscando seu cadastro...
-                    </p>
-                  )}
-                  {clienteReconhecido && nome && !buscandoCliente && (
-                    <p className="text-sm font-semibold text-green-700 dark:text-green-400 mt-2">
-                      Bem-vindo(a) de volta, {nome.split(" ")[0]}!
-                    </p>
-                  )}
                 </div>
 
                 <div>
@@ -424,8 +362,7 @@ export function BemVindo() {
                 </button>
 
                 <p className="text-center text-xs text-gray-500 dark:text-gray-400 px-2">
-                  Sem identificação, cupons e descontos exclusivos podem ficar
-                  indisponíveis.
+                  Sem informar, você preenche na hora de enviar o pedido.
                 </p>
               </div>
               </div>

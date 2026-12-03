@@ -31,7 +31,7 @@ const INTERVALO_AUTO_PREPARAR_MS = 15000;
 const SELECT_PEDIDO_IMPRESSAO = `
   id, sequencia_pedido, origem, modalidade, identificador, cliente_nome, cliente_celular,
   status, criado_em, total, valor_total, desconto_aplicado, impresso,
-  status_pagamento, taxa_entrega, endereco_json, agendado_para,
+  status_pagamento, taxa_entrega, endereco_json, agendado_para, evento_json,
   clientes ( total_pedidos ),
   pedido_itens (
     id, quantidade, observacoes, preco_unitario, modo_consumo,
@@ -50,7 +50,11 @@ function pagamentoLiberaImpressao(statusPagamento: string | null | undefined) {
   // Delivery online: só imprime após pago ou pagar-na-loja.
   // Demais origens: nao_aplicavel / null.
   if (!statusPagamento || statusPagamento === "nao_aplicavel") return true;
-  return statusPagamento === "pago" || statusPagamento === "na_loja";
+  return (
+    statusPagamento === "pago" ||
+    statusPagamento === "sinal" ||
+    statusPagamento === "na_loja"
+  );
 }
 
 const MAX_TENTATIVAS_ITENS = 6;

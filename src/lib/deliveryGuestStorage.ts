@@ -1,3 +1,4 @@
+import { apagarConversaLocal } from "./meusIdsLocais";
 import { formatarTelefoneBr } from "./telefone";
 import { normalizarTelefoneParaSalvar } from "./telefone";
 
@@ -8,7 +9,6 @@ export interface DeliveryGuestLocal {
   nome: string;
   telefone: string;
   email: string;
-  clienteId?: string | null;
 }
 
 export interface DeliveryEnderecoLocal {
@@ -41,7 +41,6 @@ export function lerGuestDeliveryLocal(): DeliveryGuestLocal | null {
     nome: g.nome || "",
     telefone: g.telefone ? formatarTelefoneBr(g.telefone) : "",
     email: g.email || "",
-    clienteId: g.clienteId || null,
   };
 }
 
@@ -49,16 +48,25 @@ export function salvarGuestDeliveryLocal(dados: {
   nome: string;
   telefone: string;
   email?: string | null;
-  clienteId?: string | null;
 }): void {
   const telefone = normalizarTelefoneParaSalvar(dados.telefone);
   const payload: DeliveryGuestLocal = {
     nome: dados.nome.trim(),
     telefone,
     email: (dados.email || "").trim(),
-    clienteId: dados.clienteId || null,
   };
   localStorage.setItem(KEY_GUEST, JSON.stringify(payload));
+}
+
+export function removerEnderecoDeliveryLocal(): void {
+  localStorage.removeItem(KEY_ENDERECO);
+}
+
+/** Nome, celular, e-mail e endereço guardados neste aparelho (os pedidos guardados continuam). */
+export function apagarDadosDeliveryLocal(): void {
+  localStorage.removeItem(KEY_GUEST);
+  removerEnderecoDeliveryLocal();
+  apagarConversaLocal();
 }
 
 export function lerEnderecoDeliveryLocal(): DeliveryEnderecoLocal | null {

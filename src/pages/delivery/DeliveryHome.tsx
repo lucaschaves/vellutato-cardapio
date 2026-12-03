@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { FaixaBlackFriday } from "../../components/BannerBlackFriday";
+import { CardNatal } from "../../components/CardNatal";
 import { TagMedidaProduto } from "../../components/TagMedidaProduto";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -70,6 +71,13 @@ interface Produto {
 
 const CATEGORIA_DESTAQUES_ID = "__destaques__";
 const CATEGORIA_DESTAQUES_NOME = "Especiais";
+
+/** Altura real do cabeçalho sticky do DeliveryLayout (uma ou duas linhas). */
+function alturaHeaderPx(): number {
+  return Math.round(
+    document.querySelector("header")?.getBoundingClientRect().height ?? 56,
+  );
+}
 
 function ordenarProdutos(a: Produto, b: Produto) {
   const diff = (a.ordem ?? 0) - (b.ordem ?? 0);
@@ -208,6 +216,7 @@ export function DeliveryHome() {
   const [statusLoja, setStatusLoja] = useState<StatusLoja | null>(null);
   const scrollLockRef = useRef(false);
   const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const barraCatsRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     track("page_view", { canal: "delivery", props: { path: "/" } });
@@ -273,6 +282,7 @@ export function DeliveryHome() {
         const prods = brutos.filter(
           (p) =>
             !(p as { canal_evento?: boolean }).canal_evento &&
+            (p as { colecao_evento?: string }).colecao_evento !== "natal" &&
             !produtoEstaEsgotado(p, mapaDisp[p.id]),
         );
         setProdutos(prods);
@@ -454,8 +464,8 @@ export function DeliveryHome() {
       },
       {
         root: null,
-        // header (56) + barra categorias (~48) + folga
-        rootMargin: "-110px 0px -55% 0px",
+        // header (altura real) + barra categorias (~48) + folga
+        rootMargin: `-${alturaHeaderPx() + 54}px 0px -55% 0px`,
         threshold: [0, 0.1, 0.25],
       },
     );
@@ -482,7 +492,9 @@ export function DeliveryHome() {
     scrollLockRef.current = true;
     const el = document.getElementById(`cat-${categoriaId}`);
     if (el) {
-      const headerOffset = 112; // header + sticky cats
+      // header (altura real, 1 ou 2 linhas) + barra sticky de categorias + folga
+      const headerOffset =
+        alturaHeaderPx() + (barraCatsRef.current?.offsetHeight ?? 49) + 8;
       const top =
         el.getBoundingClientRect().top + window.scrollY - headerOffset;
       window.scrollTo({ top, behavior: "smooth" });
@@ -558,6 +570,8 @@ export function DeliveryHome() {
           pedido e agendar um horário de hoje no checkout.
         </div>
       )}
+
+      <CardNatal />
 
       <FaixaBlackFriday className="rounded-2xl" />
 
@@ -694,7 +708,10 @@ export function DeliveryHome() {
 
       {/* Barra sticky: atalho de scroll (não filtra) */}
       {secoes.length > 0 && (
-        <div className="sticky top-14 z-20 -mx-4 px-4 py-2 bg-[#f4f4f5]/95 backdrop-blur border-b border-zinc-200/80">
+        <div
+          ref={barraCatsRef}
+          className="sticky top-[var(--delivery-header-h,56px)] z-20 -mx-4 px-4 py-2 bg-[#f4f4f5]/95 backdrop-blur border-b border-zinc-200/80"
+        >
           <div className="flex gap-2 overflow-x-auto scrollbar-none">
             {secoes.map(({ categoria, destaque }) => {
               const ativa = catAtiva === categoria.id;
@@ -730,7 +747,7 @@ export function DeliveryHome() {
           <section
             key={categoria.id}
             id={`cat-${categoria.id}`}
-            className="scroll-mt-28 space-y-3"
+            className="scroll-mt-[calc(var(--delivery-header-h,56px)+3.5rem)] space-y-3"
           >
             <div>
               <h2 className="text-lg font-black tracking-tight inline-flex items-center gap-2">

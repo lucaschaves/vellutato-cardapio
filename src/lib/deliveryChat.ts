@@ -54,24 +54,6 @@ export async function contarMensagensNaoLidasAdmin(): Promise<number> {
   return count ?? 0;
 }
 
-export async function contarMensagensNaoLidasCliente(
-  clienteId: string,
-): Promise<number> {
-  const { data, error } = await supabase
-    .from("conversas")
-    .select("nao_lidas_cliente_count")
-    .eq("cliente_id", clienteId);
-  if (error) {
-    // Fallback se migration ainda não aplicada
-    console.warn("[CHAT] Falha ao contar não lidas cliente:", error.message);
-    return 0;
-  }
-  return (data ?? []).reduce(
-    (s, c) => s + Number(c.nao_lidas_cliente_count ?? 0),
-    0,
-  );
-}
-
 export async function marcarConversaLidaAdmin(
   conversaId: string,
 ): Promise<void> {
@@ -138,34 +120,6 @@ export async function marcarConversaNaoLidaAdmin(
     })
     .eq("id", conversaId);
   if (errConv) throw new Error(errConv.message);
-}
-
-export async function marcarConversaLidaCliente(
-  conversaId: string,
-): Promise<void> {
-  const { error } = await supabase.rpc("marcar_conversa_lida_cliente", {
-    p_conversa_id: conversaId,
-  });
-  if (error) {
-    const { error: errMsg } = await supabase
-      .from("mensagens")
-      .update({ lida_cliente: true })
-      .eq("conversa_id", conversaId)
-      .eq("autor", "admin")
-      .eq("lida_cliente", false);
-    if (errMsg) console.warn("[CHAT] marcar lidas cliente:", errMsg.message);
-
-    const { error: errConv } = await supabase
-      .from("conversas")
-      .update({
-        nao_lida_cliente: false,
-        nao_lidas_cliente_count: 0,
-      })
-      .eq("id", conversaId);
-    if (errConv) {
-      console.warn("[CHAT] limpar flag conversa cliente:", errConv.message);
-    }
-  }
 }
 
 export async function obterOuCriarConversa(opts: {

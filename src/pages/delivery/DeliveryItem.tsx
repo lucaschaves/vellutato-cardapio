@@ -23,6 +23,8 @@ import {
   type ModoConsumoItem,
 } from "../../lib/disponibilidadeProduto";
 import { lerContextoCardapio } from "../../lib/modoCardapio";
+import { consultarComFallbackColecao } from "../../lib/colecaoEvento";
+import { destinoProdutoEvento } from "../../lib/natal";
 import { urlCardapio } from "../../lib/urlCardapio";
 import { urlDelivery } from "../../lib/urlDelivery";
 import {
@@ -76,6 +78,8 @@ interface ProdutoItem {
   encomenda_programada?: boolean | null;
   controlar_estoque?: boolean | null;
   quantidade_estoque?: number | null;
+  canal_evento?: boolean | null;
+  colecao_evento?: string | null;
 }
 
 function precosOferta(oferta: OfertaVendaCruzada) {
@@ -135,13 +139,17 @@ export function DeliveryItem() {
         setCarregando(true);
         setDispEncomenda(null);
         const [prodRes, adcRes, ofertasRes] = await Promise.all([
-          supabase
-            .from("produtos")
-            .select(
-              "id, nome, descricao, preco, preco_delivery, preco_ifood, preco_promocional, em_promocao, imagem_url, adicional_obrigatorio, adicional_maximo, disponibilidade, medida_valor, medida_unidade, tipo, encomenda_programada, controlar_estoque, quantidade_estoque",
-            )
-            .eq("id", id)
-            .single(),
+          // Sem a coluna colecao_evento (banco antes da migration do Natal) repete sem ela.
+          consultarComFallbackColecao((comColecao) =>
+            supabase
+              .from("produtos")
+              .select(
+                "id, nome, descricao, preco, preco_delivery, preco_ifood, preco_promocional, em_promocao, imagem_url, adicional_obrigatorio, adicional_maximo, disponibilidade, medida_valor, medida_unidade, tipo, encomenda_programada, controlar_estoque, quantidade_estoque, canal_evento" +
+                  (comColecao ? ", colecao_evento" : ""),
+              )
+              .eq("id", id)
+              .single(),
+          ),
           supabase
             .from("produto_adicionais")
             .select("adicionais ( id, nome, preco, disponivel, disponibilidade )")
@@ -151,7 +159,12 @@ export function DeliveryItem() {
 
         if (cancelado) return;
         if (prodRes.error) throw prodRes.error;
-        const prod = prodRes.data as ProdutoItem;
+        const prod = prodRes.data as unknown as ProdutoItem;
+        const destinoEvento = destinoProdutoEvento(prod);
+        if (destinoEvento) {
+          navigate(urlDelivery(destinoEvento), { replace: true });
+          return;
+        }
         if (!produtoCompativelComModo(prod.disponibilidade, modoConsumo)) {
           toast.error(
             ehMesa

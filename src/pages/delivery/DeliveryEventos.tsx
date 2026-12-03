@@ -12,6 +12,7 @@ import {
   type FaixaDescontoEvento,
   type ProdutoEvento,
 } from "../../lib/eventos";
+import { consultarComFallbackColecao } from "../../lib/colecaoEvento";
 import { supabase } from "../../lib/supabase";
 import { urlDelivery } from "../../lib/urlDelivery";
 import {
@@ -61,11 +62,14 @@ export function DeliveryEventos() {
 
   useEffect(() => {
     void (async () => {
-      const { data, error } = await supabase
-        .from("produtos")
-        .select("*")
-        .eq("ativo", true)
-        .eq("canal_evento", true);
+      const { data, error } = await consultarComFallbackColecao((comColecao) => {
+        const q = supabase
+          .from("produtos")
+          .select("*")
+          .eq("ativo", true)
+          .eq("canal_evento", true);
+        return comColecao ? q.eq("colecao_evento", "evento") : q;
+      });
       if (error) {
         toast.error("Não foi possível carregar os eventos.");
         setCarregando(false);

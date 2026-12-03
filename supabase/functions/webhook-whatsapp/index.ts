@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { assinaturaMetaValida } from "../_shared/assinaturaMeta.ts";
 import { lerSegredo, lerSegredos } from "../_shared/segredos.ts";
 
 function json(body: unknown, status = 200) {
@@ -69,12 +70,24 @@ Deno.serve(async (req) => {
     return json({ erro: "method" }, 405);
   }
 
+  // sem esta conferência, qualquer um faria a loja enviar mensagens a qualquer número
+  const corpoBruto = await req.text();
+  const assinado = await assinaturaMetaValida(
+    corpoBruto,
+    req.headers.get("x-hub-signature-256"),
+    await lerSegredo("WHATSAPP_APP_SECRET"),
+  );
+  if (!assinado) {
+    console.warn("[WHATSAPP WEBHOOK] recusado: assinatura ausente, inválida ou WHATSAPP_APP_SECRET não configurado");
+    return json({ erro: "Não autorizado" }, 401);
+  }
+
   try {
     const wa = await lerSegredos(["WHATSAPP_TOKEN", "WHATSAPP_PHONE_NUMBER_ID"]);
     const waToken = wa.WHATSAPP_TOKEN;
     const waPhoneId = wa.WHATSAPP_PHONE_NUMBER_ID;
 
-    const payload = await req.json();
+    const payload = JSON.parse(corpoBruto);
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,

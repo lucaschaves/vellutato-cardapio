@@ -1,20 +1,8 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import {
-  contarMensagensNaoLidasCliente,
-  marcarConversaLidaCliente,
-} from "../lib/deliveryChat";
-import { supabase } from "../lib/supabase";
-import { useClienteDeliverySessao } from "../hooks/useClienteDeliverySessao";
+import { useConsultaRepetida } from "../hooks/useConsultaRepetida";
+import { marcarConversaLidaCliente, resumoConversaGuardada } from "../lib/chatCliente";
 import { urlDelivery } from "../lib/urlDelivery";
 
 interface ChatClienteContextValue {
@@ -26,124 +14,47 @@ interface ChatClienteContextValue {
 const ChatClienteContext = createContext<ChatClienteContextValue | null>(null);
 
 /**
- * Escuta respostas da loja no delivery: badge no header + toast.
+ * Avisa quando a loja responde: contador no cabeçalho e aviso na tela. Olha a conversa guardada neste
+ * aparelho a cada 20 s (sem tempo real).
  */
 export function ChatClienteProvider({ children }: { children: ReactNode }) {
-  const { cliente } = useClienteDeliverySessao();
   const navigate = useNavigate();
   const location = useLocation();
   const [naoLidas, setNaoLidas] = useState(0);
-  const vistosRef = useRef<Set<string>>(new Set());
-  const conversasClienteRef = useRef<Set<string>>(new Set());
+  // quantas já eram conhecidas, por conversa; nulo antes da primeira consulta (sem aviso ao abrir o site)
+  const conhecidasRef = useRef<{ id: string; total: number } | null>(null);
   const noChatRef = useRef(false);
-  noChatRef.current =
-    location.pathname === "/chat" || location.pathname.endsWith("/chat");
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
+  noChatRef.current = location.pathname === "/chat" || location.pathname.endsWith("/chat");
 
   const recarregarNaoLidas = useCallback(async () => {
-    if (!cliente?.id) {
-      setNaoLidas(0);
-      conversasClienteRef.current = new Set();
-      return;
-    }
-    const [{ data: convs }, n] = await Promise.all([
-      supabase.from("conversas").select("id").eq("cliente_id", cliente.id),
-      contarMensagensNaoLidasCliente(cliente.id),
-    ]);
-    conversasClienteRef.current = new Set((convs ?? []).map((c) => c.id));
-    setNaoLidas(n);
-  }, [cliente?.id]);
+    const conversa = await resumoConversaGuardada();
+    const total = conversa?.nao_lidas_cliente ?? 0;
+    const antes = conhecidasRef.current;
+    conhecidasRef.current = { id: conversa?.id ?? "", total };
+    setNaoLidas(total);
 
-  useEffect(() => {
-    void recarregarNaoLidas();
-  }, [recarregarNaoLidas]);
+    const aumentou = antes !== null && total > (antes.id === conversa?.id ? antes.total : 0);
+    if (!aumentou || noChatRef.current) return;
+    toast.message("Nova resposta no chat", {
+      id: `chat-cliente-${conversa?.id}`,
+      description: "A loja respondeu sua mensagem",
+      action: { label: "Abrir", onClick: () => navigateRef.current(urlDelivery("/chat")) },
+      duration: 10_000,
+    });
+  }, []);
 
-  const marcarLida = useCallback(
-    async (conversaId: string) => {
-      await marcarConversaLidaCliente(conversaId);
-      await recarregarNaoLidas();
-    },
-    [recarregarNaoLidas],
-  );
+  useConsultaRepetida(recarregarNaoLidas, 20_000, true);
 
-  useEffect(() => {
-    if (!cliente?.id) return;
-
-    const canal = supabase
-      .channel(`cliente_chat_alertas_${cliente.id}`)
-      .on(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "mensagens" },
-        (payload) => {
-          const msg = payload.new as {
-            id?: string;
-            autor?: string;
-            corpo?: string;
-            conversa_id?: string;
-          };
-          if (!msg.id || msg.autor !== "admin" || !msg.conversa_id) return;
-          if (vistosRef.current.has(msg.id)) return;
-
-          // Garante que a conversa é do cliente (ou recarrega mapa).
-          const processar = async () => {
-            if (!conversasClienteRef.current.has(msg.conversa_id!)) {
-              const { data } = await supabase
-                .from("conversas")
-                .select("id, cliente_id")
-                .eq("id", msg.conversa_id!)
-                .maybeSingle();
-              if (!data || data.cliente_id !== cliente.id) return;
-              conversasClienteRef.current.add(data.id);
-            }
-
-            vistosRef.current.add(msg.id!);
-
-            if (noChatRef.current) {
-              // Já está no chat: marca lida e só atualiza contagem.
-              await marcarConversaLidaCliente(msg.conversa_id!);
-              await recarregarNaoLidas();
-              return;
-            }
-
-            setNaoLidas((n) => n + 1);
-
-            const preview = (msg.corpo || "").trim().slice(0, 80);
-            toast.message("Nova resposta no chat", {
-              id: `chat-cliente-${msg.id}`,
-              description: preview || "A loja respondeu sua mensagem",
-              action: {
-                label: "Abrir",
-                onClick: () => navigate(urlDelivery("/chat")),
-              },
-              duration: 10000,
-            });
-          };
-
-          void processar();
-        },
-      )
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "conversas",
-          filter: `cliente_id=eq.${cliente.id}`,
-        },
-        () => {
-          void recarregarNaoLidas();
-        },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(canal);
-    };
-  }, [cliente?.id, navigate, recarregarNaoLidas]);
+  const marcarLida = useCallback(async (conversaId: string) => {
+    await marcarConversaLidaCliente(conversaId);
+    conhecidasRef.current = { id: conversaId, total: 0 };
+    setNaoLidas(0);
+  }, []);
 
   return (
-    <ChatClienteContext.Provider
-      value={{ naoLidas, marcarLida, recarregarNaoLidas }}
-    >
+    <ChatClienteContext.Provider value={{ naoLidas, marcarLida, recarregarNaoLidas }}>
       {children}
     </ChatClienteContext.Provider>
   );
@@ -152,9 +63,7 @@ export function ChatClienteProvider({ children }: { children: ReactNode }) {
 export function useChatCliente() {
   const ctx = useContext(ChatClienteContext);
   if (!ctx) {
-    throw new Error(
-      "useChatCliente deve ser usado dentro de ChatClienteProvider",
-    );
+    throw new Error("useChatCliente deve ser usado dentro de ChatClienteProvider");
   }
   return ctx;
 }

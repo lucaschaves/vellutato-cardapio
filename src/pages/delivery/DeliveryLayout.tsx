@@ -1,12 +1,14 @@
-import { ArrowLeft, ClipboardList, MessageCircle, PartyPopper, User, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { ArrowLeft, ClipboardList, Gift, MessageCircle, PartyPopper, User, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BannerBlackFriday } from "../../components/BannerBlackFriday";
 import { DeliverySacolaBar } from "../../components/DeliverySacolaBar";
 import { LogoMarca } from "../../components/LogoMarca";
 import { ChatClienteProvider, useChatCliente } from "../../context/ChatClienteContext";
 import { useBlackFriday } from "../../hooks/useBlackFriday";
+import { useNatalConfig } from "../../hooks/useNatalConfig";
 import { usePedidosDeliveryAtivosCount } from "../../hooks/usePedidosDeliveryAtivosCount";
+import { consultarComFallbackColecao } from "../../lib/colecaoEvento";
 import { supabase } from "../../lib/supabase";
 import { urlDelivery } from "../../lib/urlDelivery";
 import { useCartStore } from "../../store/useCartStore";
@@ -30,6 +32,50 @@ function DeliveryHeaderChatLink() {
         </span>
       )}
     </Link>
+  );
+}
+
+/** Pílulas "Natal" e "Eventos": rótulo sempre visível; o pai decide onde ficam. */
+function PilulasCampanha({
+  natalVisivel,
+  pathname,
+  className = "",
+}: {
+  natalVisivel: boolean;
+  pathname: string;
+  className?: string;
+}) {
+  const base =
+    "inline-flex items-center justify-center gap-1.5 h-9 px-3 rounded-full text-sm font-bold border whitespace-nowrap";
+  return (
+    <div className={className}>
+      {natalVisivel && (
+        <Link
+          to={urlDelivery("/natal")}
+          className={`${base} ${
+            pathname.includes("/natal")
+              ? "text-red-900 bg-red-100 border-red-300"
+              : "text-red-800 bg-red-50 border-red-200 hover:bg-red-100"
+          }`}
+          aria-label="Natal"
+        >
+          <Gift size={16} />
+          <span>Natal</span>
+        </Link>
+      )}
+      <Link
+        to={urlDelivery("/eventos")}
+        className={`${base} ${
+          pathname.includes("/eventos")
+            ? "text-amber-900 bg-amber-100 border-amber-300"
+            : "text-amber-800 bg-amber-50 border-amber-200 hover:bg-amber-100"
+        }`}
+        aria-label="Eventos"
+      >
+        <PartyPopper size={16} />
+        <span>Eventos</span>
+      </Link>
+    </div>
   );
 }
 
@@ -60,21 +106,23 @@ function AvisoEventos() {
   useEffect(() => {
     if (!avisoEventosVisivel()) return;
     setAberto(true);
-    void supabase
-      .from("produtos")
-      .select("nome, imagem_url")
-      .eq("ativo", true)
-      .eq("canal_evento", true)
-      .order("ordem")
-      .limit(1)
-      .then(({ data }) => {
-        const row = data?.[0];
-        if (!row) return;
-        setCapa({
-          nome: row.nome,
-          imagem: row.imagem_url,
-        });
+    void consultarComFallbackColecao((comColecao) => {
+      const q = supabase
+        .from("produtos")
+        .select("nome, imagem_url")
+        .eq("ativo", true)
+        .eq("canal_evento", true);
+      return (comColecao ? q.eq("colecao_evento", "evento") : q)
+        .order("ordem")
+        .limit(1);
+    }).then(({ data }) => {
+      const row = data?.[0];
+      if (!row) return;
+      setCapa({
+        nome: row.nome,
+        imagem: row.imagem_url,
       });
+    });
   }, []);
 
   if (!aberto) return null;
@@ -150,11 +198,33 @@ function DeliveryLayoutInner() {
   const location = useLocation();
   const qtd = useCartStore((s) => s.obterQuantidadeTotal());
   const blackFriday = useBlackFriday();
+  const natal = useNatalConfig();
   const pedidosAtivos = usePedidosDeliveryAtivosCount();
   const naHome = location.pathname === "/";
+  const raizRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+
+  // Altura real do cabeçalho sticky (1 ou 2 linhas) para quem fica colado nele.
+  // O padrão em CSS (56px / 101px abaixo de sm) evita salto antes da medição.
+  useEffect(() => {
+    const raiz = raizRef.current;
+    const header = headerRef.current;
+    if (!raiz || !header) return;
+    const medir = () =>
+      raiz.style.setProperty(
+        "--delivery-header-h",
+        `${Math.round(header.getBoundingClientRect().height)}px`,
+      );
+    medir();
+    if (typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(medir);
+    ro.observe(header);
+    return () => ro.disconnect();
+  }, []);
   const esconderSacola =
     location.pathname.includes("/checkout") ||
     location.pathname.includes("/eventos") ||
+    location.pathname.includes("/natal") ||
     location.pathname.includes("/auth") ||
     location.pathname.includes("/item/") ||
     location.pathname.includes("/endereco");
@@ -183,10 +253,13 @@ function DeliveryLayoutInner() {
       : "pb-44"; /* sacola + mínimo + upsell */
 
   return (
-    <div className="min-h-dvh bg-[#f4f4f5] text-zinc-900 flex flex-col">
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200">
-        <div className="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-1 min-w-0">
+    <div
+      ref={raizRef}
+      className="min-h-dvh bg-[#f4f4f5] text-zinc-900 flex flex-col [--delivery-header-h:101px] sm:[--delivery-header-h:56px]"
+    >
+      <header ref={headerRef} className="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200">
+        <div className="max-w-3xl mx-auto px-3 min-[400px]:px-4 h-14 flex items-center justify-between gap-2 min-[400px]:gap-3">
+          <div className="flex items-center gap-1 min-w-0 flex-1">
             {!naHome && (
               <button
                 type="button"
@@ -200,25 +273,18 @@ function DeliveryLayoutInner() {
             <button
               type="button"
               onClick={() => navigate(urlDelivery())}
-              className="flex items-center min-w-0"
+              className="flex items-center min-w-0 overflow-hidden"
               aria-label="Vellutato — início"
             >
               <LogoMarca size={40} />
             </button>
           </div>
           <div className="flex items-center gap-0.5 shrink-0">
-            <Link
-              to={urlDelivery("/eventos")}
-              className={`inline-flex items-center gap-1.5 mr-1 h-9 px-2.5 rounded-full text-sm font-bold border ${
-                location.pathname.includes("/eventos")
-                  ? "text-amber-900 bg-amber-100 border-amber-300"
-                  : "text-amber-800 bg-amber-50 border-amber-200 hover:bg-amber-100"
-              }`}
-              aria-label="Eventos"
-            >
-              <PartyPopper size={16} />
-              Eventos
-            </Link>
+            <PilulasCampanha
+              natalVisivel={natal.visivel}
+              pathname={location.pathname}
+              className="hidden sm:flex items-center gap-1 mr-1"
+            />
             <DeliveryHeaderChatLink />
             <Link
               to={urlDelivery("/pedidos")}
@@ -245,6 +311,12 @@ function DeliveryLayoutInner() {
             </Link>
           </div>
         </div>
+        {/* Abaixo de sm: Natal e Eventos numa segunda linha, rótulos completos. */}
+        <PilulasCampanha
+          natalVisivel={natal.visivel}
+          pathname={location.pathname}
+          className="sm:hidden flex items-center gap-2 px-3 min-[400px]:px-4 pb-2"
+        />
       </header>
 
       <main

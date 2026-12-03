@@ -26,6 +26,7 @@ import { GerenciamentoDelivery } from "@/pages/admin/GerenciamentoDelivery";
 import { GerenciamentoDespesas } from "@/pages/admin/GerenciamentoDespesas";
 import { GerenciamentoErrosCliente } from "@/pages/admin/GerenciamentoErrosCliente";
 import { GerenciamentoFuncionamento } from "@/pages/admin/GerenciamentoFuncionamento";
+import { GerenciamentoNatal } from "@/pages/admin/GerenciamentoNatal";
 import { GerenciamentoIfood } from "@/pages/admin/GerenciamentoIfood";
 import { GerenciamentoImpressao } from "@/pages/admin/GerenciamentoImpressao";
 import { GerenciamentoIntegracoes } from "@/pages/admin/GerenciamentoIntegracoes";
@@ -60,6 +61,8 @@ import { DeliveryConta } from "../pages/delivery/DeliveryConta";
 import { DeliveryEndereco } from "../pages/delivery/DeliveryEndereco";
 import { DeliveryEventos } from "../pages/delivery/DeliveryEventos";
 import { DeliveryEventosCheckout } from "../pages/delivery/DeliveryEventosCheckout";
+import { DeliveryNatal } from "../pages/delivery/DeliveryNatal";
+import { DeliveryNatalCheckout } from "../pages/delivery/DeliveryNatalCheckout";
 import { DeliveryHome } from "../pages/delivery/DeliveryHome";
 import { DeliveryItem } from "../pages/delivery/DeliveryItem";
 import { DeliveryLayout } from "../pages/delivery/DeliveryLayout";
@@ -163,6 +166,8 @@ const router = createBrowserRouter([
       { path: "checkout", element: <DeliveryCheckout /> },
       { path: "eventos", element: <DeliveryEventos /> },
       { path: "eventos/checkout", element: <DeliveryEventosCheckout /> },
+      { path: "natal", element: <DeliveryNatal /> },
+      { path: "natal/checkout", element: <DeliveryNatalCheckout /> },
       { path: "conta", element: <DeliveryConta /> },
       { path: "pedidos", element: <DeliveryPedidos /> },
       { path: "pedido/:id", element: <DeliveryPedido /> },
@@ -187,6 +192,7 @@ const router = createBrowserRouter([
       { path: "/admin/novo-pedido", element: <AdminNovoPedido /> },
       { path: "/admin/catalogo", element: <GerenciamentoCatalogo /> },
       { path: "/admin/categorias", element: <GerenciamentoCategorias /> },
+      { path: "/admin/natal", element: <GerenciamentoNatal /> },
       { path: "/admin/mesas", element: <GerenciamentoMesas /> },
       { path: "/admin/estoque", element: <GerenciamentoEstoque /> },
       { path: "/admin/encomenda", element: <GerenciamentoEncomenda /> },

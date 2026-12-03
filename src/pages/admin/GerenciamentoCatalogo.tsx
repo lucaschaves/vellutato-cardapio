@@ -21,6 +21,7 @@ import {
   UNIDADES_MEDIDA,
   type UnidadeMedidaProduto,
 } from "../../lib/produtoMedida";
+import { medidaParaPayload, mostrarCampoMedida } from "../../lib/natalAdmin";
 import {
   buscarEstoqueProntoHoje,
   buscarRegrasEncomendaProduto,
@@ -95,6 +96,9 @@ export function GerenciamentoCatalogo() {
   const produtoEditandoId = searchParams.get("editar");
 
   const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [categoriasNatal, setCategoriasNatal] = useState<
+    Array<{ id: string; nome: string }>
+  >([]);
   const [salvando, setSalvando] = useState(false);
   const [carregandoProduto, setCarregandoProduto] = useState(false);
 
@@ -130,6 +134,8 @@ export function GerenciamentoCatalogo() {
   );
   const [encomendaProgramada, setEncomendaProgramada] = useState(false);
   const [evento, setEvento] = useState<FormEventoProduto>(FORM_EVENTO_VAZIO);
+  // Produto editado é de Natal no banco: só então o payload mexe nas colunas de Natal.
+  const [eraNatal, setEraNatal] = useState(false);
   const [encomendaTemplateId, setEncomendaTemplateId] = useState("");
   const [estoqueProntoHoje, setEstoqueProntoHoje] = useState("0");
   const [personalizarRegrasProduto, setPersonalizarRegrasProduto] =
@@ -168,6 +174,63 @@ export function GerenciamentoCatalogo() {
     }
     carregarCategorias();
   }, [produtoEditandoId]);
+
+  useEffect(() => {
+    async function carregarCategoriasNatal() {
+      const { data, error } = await supabase
+        .from("natal_categorias")
+        .select("id, nome")
+        .order("ordem");
+      if (error) {
+        // Tabela ainda não criada (site publicado antes da migration): segue sem categorias, sem alarde.
+        const tabelaAusente =
+          error.code === "42P01" ||
+          error.code === "PGRST205" ||
+          /natal_categorias/i.test(error.message);
+        console.error(
+          "[ERRO - CATÁLOGO] Falha ao carregar categorias de Natal:",
+          error.message,
+        );
+        if (!tabelaAusente) {
+          toast.error("Não foi possível carregar as categorias de Natal.");
+        }
+      } else {
+        setCategoriasNatal(data || []);
+      }
+    }
+    void carregarCategoriasNatal();
+  }, []);
+
+  // Produtos de Natal usam a categoria "natal" do cardápio (categoria_id é
+  // NOT NULL); cria a linha se o seed ainda não existir.
+  const obterCategoriaNatalId = async (): Promise<string> => {
+    const { data: existente, error } = await supabase
+      .from("categorias")
+      .select("id")
+      .eq("slug", "natal")
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (existente?.id) return existente.id;
+
+    const { data: ultima } = await supabase
+      .from("categorias")
+      .select("ordem")
+      .order("ordem", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    const { data: criada, error: erroInsert } = await supabase
+      .from("categorias")
+      .insert({
+        nome: "Natal",
+        slug: "natal",
+        ordem: typeof ultima?.ordem === "number" ? ultima.ordem + 1 : 1,
+        black_friday: false,
+      })
+      .select("id")
+      .single();
+    if (erroInsert) throw new Error(erroInsert.message);
+    return criada.id;
+  };
 
   useEffect(() => {
     async function carregarFichas() {
@@ -262,6 +325,9 @@ export function GerenciamentoCatalogo() {
         setFichaEmbLevar(data.ficha_embalagem_levar_rapido_id ?? "");
         setEncomendaProgramada(Boolean(data.encomenda_programada));
         setEvento(formEventoDeProduto(data));
+        setEraNatal(
+          (data as { colecao_evento?: string | null }).colecao_evento === "natal",
+        );
         setEncomendaTemplateId(
           data.encomenda_template_id ?? TEMPLATE_ENCOMENDA_PADRAO_ID,
         );
@@ -313,6 +379,7 @@ export function GerenciamentoCatalogo() {
     setMedidaUnidade("");
     setEncomendaProgramada(false);
     setEvento(FORM_EVENTO_VAZIO);
+    setEraNatal(false);
     setEncomendaTemplateId(TEMPLATE_ENCOMENDA_PADRAO_ID);
     setEstoqueProntoHoje("0");
     setPersonalizarRegrasProduto(false);
@@ -439,7 +506,14 @@ export function GerenciamentoCatalogo() {
         medidaUnidadeDb = medidaUnidade;
       }
 
-      if (evento.canal) {
+      const produtoNatal = evento.canal && evento.colecao === "natal";
+      if (produtoNatal && !evento.categoriaNatalId) {
+        toast.error("Selecione a categoria de Natal do produto.");
+        setSalvando(false);
+        return;
+      }
+
+      if (evento.canal && !produtoNatal) {
         const cfg = formEventoParaPayload(evento);
         if (!cfg.evento_sabores.length) {
           toast.error("Informe ao menos um sabor na caixa de evento.");
@@ -454,6 +528,9 @@ export function GerenciamentoCatalogo() {
       }
 
       const produtoEvento = evento.canal;
+      const categoriaIdFinal = produtoNatal
+        ? await obterCategoriaNatalId()
+        : categoriaId;
       const payload = {
         nome,
         descricao,
@@ -465,7 +542,7 @@ export function GerenciamentoCatalogo() {
           ? false
           : emPromocao && precoPromoNumerico != null,
         destaque: produtoEvento ? false : destaque,
-        categoria_id: categoriaId,
+        categoria_id: categoriaIdFinal,
         imagem_url: imagemUrl,
         video_url: videoUrl,
         controlar_estoque: produtoEvento
@@ -479,8 +556,7 @@ export function GerenciamentoCatalogo() {
         ativo,
         tipo: produtoEvento ? "simples" : tipo,
         disponibilidade: produtoEvento ? "levar" : disponibilidade,
-        medida_valor: produtoEvento ? null : medidaValorNum,
-        medida_unidade: produtoEvento ? null : medidaUnidadeDb,
+        ...medidaParaPayload(evento, medidaValorNum, medidaUnidadeDb),
         ficha_produto_id:
           produtoEvento || tipo !== "combo" ? fichaProdutoId || null : null,
         ficha_embalagem_viagem_id: produtoEvento ? null : fichaEmbViagem || null,
@@ -500,7 +576,7 @@ export function GerenciamentoCatalogo() {
           : tipo === "simples" && encomendaProgramada
             ? templateIdEfetivo(encomendaTemplateId)
             : null,
-        ...formEventoParaPayload(evento),
+        ...formEventoParaPayload(evento, { eraNatal }),
       };
 
       let produtoIdSalvo = produtoEditandoId;
@@ -536,7 +612,7 @@ export function GerenciamentoCatalogo() {
         const { data: maxOrdemRow } = await supabase
           .from("produtos")
           .select("ordem")
-          .eq("categoria_id", categoriaId)
+          .eq("categoria_id", categoriaIdFinal)
           .order("ordem", { ascending: false })
           .limit(1)
           .maybeSingle();
@@ -629,6 +705,7 @@ export function GerenciamentoCatalogo() {
         <div className="space-y-5">
           <CamposProdutoEvento
             valor={evento}
+            categoriasNatal={categoriasNatal}
             onChange={(proximo) => {
               setEvento(proximo);
               if (proximo.canal) {
@@ -689,7 +766,9 @@ export function GerenciamentoCatalogo() {
 
           <div>
             <label className="block text-sm font-medium mb-1 dark:text-gray-300">
-              {evento.canal ? "Nome da caixa" : "Nome do Produto"}
+              {evento.canal && evento.colecao === "evento"
+                ? "Nome da caixa"
+                : "Nome do Produto"}
             </label>
             <input
               required
@@ -715,7 +794,9 @@ export function GerenciamentoCatalogo() {
             />
             <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               {evento.canal
-                ? "Texto curto que aparece na vitrine de eventos."
+                ? evento.colecao === "natal"
+                  ? "Texto curto que aparece na página de Natal."
+                  : "Texto curto que aparece na vitrine de eventos."
                 : <>Use <span className="font-bold">#</span> para quebrar a linha na
               exibição do cardápio.</>}
             </p>
@@ -724,7 +805,7 @@ export function GerenciamentoCatalogo() {
           {evento.canal ? (
             <div>
               <label className="block text-sm font-medium mb-1 dark:text-gray-300">
-                Preço da caixa (R$)
+                {evento.colecao === "natal" ? "Preço (R$)" : "Preço da caixa (R$)"}
               </label>
               <input
                 required
@@ -787,6 +868,7 @@ export function GerenciamentoCatalogo() {
           </div>
           )}
 
+          {!(evento.canal && evento.colecao === "natal") && (
           <div>
             <label className="block text-sm font-medium mb-1 dark:text-gray-300">
               Categoria
@@ -803,8 +885,9 @@ export function GerenciamentoCatalogo() {
               ))}
             </select>
           </div>
+          )}
 
-          {!evento.canal && (
+          {mostrarCampoMedida(evento) && (
           <div>
             <label className="block text-sm font-medium mb-1 dark:text-gray-300">
               Medida (peso / volume)

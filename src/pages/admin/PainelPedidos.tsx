@@ -83,6 +83,11 @@ interface Pedido {
   voa_order_id?: string | null;
   tracking_url?: string | null;
   endereco_json?: EnderecoPedido | null;
+  evento_json?: {
+    colecao?: string;
+    valor_entrada?: number | string | null;
+    valor_restante?: number | string | null;
+  } | null;
   pedido_itens: ItemPedido[];
 }
 
@@ -221,7 +226,7 @@ export function PainelPedidos() {
           .from("pedidos")
           .select(
             `
-            id, sequencia_pedido, origem, modalidade, status_pagamento, identificador, cliente_id, cliente_nome, cliente_celular, total, taxa_entrega, desconto_aplicado, desconto_frete, acrescimo_clima, status, criado_em, voa_order_id, tracking_url, endereco_json, agendado_para, ifood_order_id,
+            id, sequencia_pedido, origem, modalidade, status_pagamento, identificador, cliente_id, cliente_nome, cliente_celular, total, taxa_entrega, desconto_aplicado, desconto_frete, acrescimo_clima, status, criado_em, voa_order_id, tracking_url, endereco_json, agendado_para, ifood_order_id, evento_json,
             pedido_itens (
               id, quantidade, preco_unitario, observacoes, modo_consumo,
               produtos ( nome ),

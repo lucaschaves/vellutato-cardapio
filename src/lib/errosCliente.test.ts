@@ -18,6 +18,31 @@ describe("classificarErroRpc", () => {
     }
   });
 
+  it.each(["CADASTRO_INVALIDO", "ORIGEM_INVALIDA"])("%s é erro de negócio", (prefixo) => {
+    expect(classificarErroRpc({ message: `${prefixo}: Informe um telefone válido com DDD.` })).toEqual({
+      tipo: "negocio",
+      mensagem: "Informe um telefone válido com DDD.",
+    });
+  });
+
+  it.each([
+    "NATAL_INATIVO",
+    "ENCERRADO",
+    "PRAZO_INVALIDO",
+    "FORA_HORARIO",
+    "PAGAMENTO_INVALIDO",
+    "ITENS_VAZIOS",
+    "PRODUTO_INVALIDO",
+    "QUANTIDADE_INVALIDA",
+    "ADICIONAL_INVALIDO",
+    "DATA_INVALIDA",
+  ])("%s (Natal) é erro de negócio", (prefixo) => {
+    expect(classificarErroRpc({ message: `${prefixo}: Mensagem para o cliente.` })).toEqual({
+      tipo: "negocio",
+      mensagem: "Mensagem para o cliente.",
+    });
+  });
+
   it("reconhece estoque insuficiente", () => {
     const r = classificarErroRpc({
       message: "Estoque insuficiente para o produto X",

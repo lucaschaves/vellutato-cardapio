@@ -1,5 +1,7 @@
+import { guardarPedidoLocal } from "../../lib/meusIdsLocais";
 import { Copy, Minus, Plus, Ticket, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { criarPedidoDeliveryPublico } from "../../lib/checkoutPublico";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { ModalConfirmacao } from "../../components/ModalConfirmacao";
@@ -16,19 +18,16 @@ import {
   calcularDescontoBlackFridayAtual,
   escolherMaiorDesconto,
 } from "../../lib/blackFriday";
-import { anexarCuponsPedido, revalidarCuponsAplicados, validarCupom } from "../../lib/cupons";
+import { revalidarCuponsAplicados, validarCupom } from "../../lib/cupons";
 import { useBlackFriday } from "../../hooks/useBlackFriday";
 import {
   buscarCep,
-  buscarClienteDeliveryPorCelular,
   cpfValido,
   formatarCep,
   formatarCpf,
-  garantirClienteCheckout,
   geocodificarEndereco,
   listarEnderecos,
   salvarEndereco,
-  type ClienteDelivery,
   type EnderecoCliente,
 } from "../../lib/deliveryCliente";
 import { buscarDeliveryConfig } from "../../lib/deliveryConfig";
@@ -53,7 +52,6 @@ import {
 import {
   cancelarPedidoDeliveryAguardando,
   cancelarPedidosDeliveryExpirados,
-  criarPedidoDelivery,
   iniciarCheckoutAsaas,
   type ModalidadeDelivery,
 } from "../../lib/deliveryPedido";
@@ -87,6 +85,7 @@ import {
 } from "../../lib/analytics";
 import { supabase } from "../../lib/supabase";
 import {
+  normalizarTelefoneParaSalvar,
   formatarTelefoneBr,
   mensagemTelefoneInvalido,
   telefoneCelularValido,
@@ -192,14 +191,6 @@ export function DeliveryCheckout() {
   const [guestEmail, setGuestEmail] = useState(
     () => lerGuestDeliveryLocal()?.email ?? "",
   );
-  const [guestClienteId, setGuestClienteId] = useState<string | null>(
-    () => lerGuestDeliveryLocal()?.clienteId ?? null,
-  );
-  const [clientePorTelefone, setClientePorTelefone] =
-    useState<ClienteDelivery | null>(null);
-  const [buscandoCliente, setBuscandoCliente] = useState(false);
-  const [telefoneConsultado, setTelefoneConsultado] = useState(false);
-  const buscaTelRef = useRef(0);
   const [codigoCupom, setCodigoCupom] = useState("");
   const [cuponsCliente, setCuponsCliente] = useState<CupomCliente[]>([]);
   const [mostrarCuponsCliente, setMostrarCuponsCliente] = useState(false);
@@ -484,11 +475,6 @@ export function DeliveryCheckout() {
     if (cliente?.celular) setGuestTelefone(formatarTelefoneBr(cliente.celular));
     if (cliente?.email) setGuestEmail(cliente.email);
     else if (usuario?.email) setGuestEmail(usuario.email);
-    if (cliente?.id) {
-      setGuestClienteId(cliente.id);
-      setClientePorTelefone(cliente);
-      setTelefoneConsultado(true);
-    }
   }, [cliente, usuario?.email]);
 
   const carregarEnderecosCliente = (clienteId: string) => {
@@ -521,14 +507,13 @@ export function DeliveryCheckout() {
   }, [cliente?.id]);
 
   useEffect(() => {
-    const clienteIdCupons = cliente?.id || guestClienteId;
-    if (!clienteIdCupons) {
+    if (!cliente?.id) {
       setCuponsCliente([]);
       return;
     }
     let ativo = true;
     setCarregandoCuponsCliente(true);
-    void buscarCuponsDoCliente(clienteIdCupons)
+    void buscarCuponsDoCliente(cliente.id)
       .then((lista) => {
         if (ativo) setCuponsCliente(lista);
       })
@@ -541,74 +526,7 @@ export function DeliveryCheckout() {
     return () => {
       ativo = false;
     };
-  }, [cliente?.id, guestClienteId]);
-
-  /** Identifica cliente só pelo telefone (sem SMS/Google). */
-  useEffect(() => {
-    if (!telefoneDigitosCompleto(guestTelefone)) {
-      setClientePorTelefone(null);
-      setTelefoneConsultado(false);
-      setBuscandoCliente(false);
-      return;
-    }
-
-    const seq = ++buscaTelRef.current;
-    const timer = window.setTimeout(() => {
-      void (async () => {
-        try {
-          setBuscandoCliente(true);
-          const encontrado =
-            await buscarClienteDeliveryPorCelular(guestTelefone);
-          if (seq !== buscaTelRef.current) return;
-
-          setClientePorTelefone(encontrado);
-          setTelefoneConsultado(true);
-
-          if (encontrado) {
-            setGuestNome(encontrado.nome || "");
-            setGuestEmail(encontrado.email || "");
-            setGuestClienteId(encontrado.id);
-            if (encontrado.cpf) setCpfNota(formatarCpf(encontrado.cpf));
-            salvarGuestDeliveryLocal({
-              nome: encontrado.nome || "",
-              telefone: guestTelefone,
-              email: encontrado.email,
-              clienteId: encontrado.id,
-            });
-            carregarEnderecosCliente(encontrado.id);
-            track("auth_ok", {
-              canal: "delivery",
-              clienteId: encontrado.id,
-              props: { metodo: "telefone", cadastro: "existente" },
-            });
-          } else {
-            setGuestClienteId(null);
-            // Novo: limpa nome/email só se não havia rascunho local do mesmo tel
-            const guest = lerGuestDeliveryLocal();
-            const mesmoTel =
-              guest?.telefone &&
-              telefoneDigitosCompleto(guest.telefone) &&
-              guest.telefone.replace(/\D/g, "") ===
-                guestTelefone.replace(/\D/g, "");
-            if (!mesmoTel) {
-              setGuestNome("");
-              setGuestEmail("");
-            }
-          }
-        } catch (e) {
-          console.error("[CHECKOUT] busca cliente", e);
-          if (seq === buscaTelRef.current) {
-            setClientePorTelefone(null);
-            setTelefoneConsultado(true);
-          }
-        } finally {
-          if (seq === buscaTelRef.current) setBuscandoCliente(false);
-        }
-      })();
-    }, 400);
-
-    return () => window.clearTimeout(timer);
-  }, [guestTelefone]);
+  }, [cliente?.id]);
 
   // Sugestões: vendas cruzadas dos itens + promoções (até 4)
   useEffect(() => {
@@ -931,21 +849,15 @@ export function DeliveryCheckout() {
 
   const aoAlterarTelefone = (valor: string) => {
     setGuestTelefone(formatarTelefoneBr(valor));
-    setTelefoneConsultado(false);
   };
 
-  const persistirClienteEEnderecoLocal = async (
-    clienteId: string,
+  /** Guarda no aparelho; no cadastro, o endereço só é salvo com login. */
+  const persistirDadosEEndereco = async (
     nome: string,
-    celular: string | null,
+    celular: string,
     email: string | null,
   ) => {
-    salvarGuestDeliveryLocal({
-      nome,
-      telefone: celular || guestTelefone,
-      email,
-      clienteId,
-    });
+    salvarGuestDeliveryLocal({ nome, telefone: celular, email });
 
     if (modalidade !== "entrega") return;
     if (
@@ -970,9 +882,10 @@ export function DeliveryCheckout() {
     };
     salvarEnderecoDeliveryLocal(snap);
 
+    if (!cliente?.id) return;
     try {
       await salvarEndereco({
-        cliente_id: clienteId,
+        cliente_id: cliente.id,
         rotulo: "Casa",
         cep: snap.cep,
         rua: snap.rua,
@@ -1011,9 +924,7 @@ export function DeliveryCheckout() {
     guestEmail.trim().includes("@") && guestEmail.trim().includes(".");
   const cpfOk = cpfValido(cpfNota);
   const dadosClienteOk = Boolean(
-    telefoneConsultado &&
-      !buscandoCliente &&
-      telefoneDigitosCompleto(guestTelefone) &&
+    telefoneDigitosCompleto(guestTelefone) &&
       nomeCompletoValido(guestNome) &&
       (!precisaEmailPagamento || emailValido) &&
       (!precisaCpfPagamento || cpfOk),
@@ -1033,11 +944,7 @@ export function DeliveryCheckout() {
 
   const aplicarCupomHandler = async (codigo?: string) => {
     try {
-      const r = await validarCupom(
-        codigo ?? codigoCupom,
-        subtotal,
-        guestClienteId || cliente?.id,
-      );
+      const r = await validarCupom(codigo ?? codigoCupom, subtotal, guestTelefone);
       if (!r.ok) {
         toast.error(r.erro);
         return;
@@ -1280,11 +1187,7 @@ export function DeliveryCheckout() {
 
     let descontoCupomFinal = descontoCupom;
     if (cuponsAplicados.length > 0) {
-      const rev = await revalidarCuponsAplicados(
-        cuponsAplicados,
-        subtotal,
-        guestClienteId || cliente?.id,
-      );
+      const rev = await revalidarCuponsAplicados(cuponsAplicados, subtotal, guestTelefone);
       if (!rev.ok) {
         const invalido = rev.codigo
           ? cuponsAplicados.find((c) => c.codigo === rev.codigo)
@@ -1346,28 +1249,19 @@ export function DeliveryCheckout() {
     try {
       setEnviando(true);
 
-      const clienteCheckout = await garantirClienteCheckout({
-        nome: guestNome,
-        celular: guestTelefone,
-        email: guestEmail.trim() || null,
-      });
-      const clienteId = clienteCheckout.id;
-      const clienteNome = clienteCheckout.nome;
-      const clienteCelular = clienteCheckout.celular;
-      const emailPagamento =
-        guestEmail.trim() || clienteCheckout.email?.trim() || null;
-      const cpfCliente = clienteCheckout.cpf || null;
-      setGuestClienteId(clienteId);
+      const clienteNome = guestNome.trim();
+      const clienteCelular = normalizarTelefoneParaSalvar(guestTelefone);
+      const emailPagamento = guestEmail.trim() || cliente?.email?.trim() || null;
 
       if (statusPagamento === "aguardando" && !emailPagamento) {
         toast.error("Informe um e-mail para o pagamento online.");
         return;
       }
 
-      const resultado = await criarPedidoDelivery({
+      // o banco localiza ou cria o cadastro pelo celular e anexa os cupons na mesma operação
+      const resultado = await criarPedidoDeliveryPublico({
         cliente_nome: clienteNome,
         cliente_celular: clienteCelular,
-        cliente_id: clienteId,
         cupom_id: cuponsPedido[0]?.id || null,
         desconto: descontoFinal,
         identificador: modalidade === "entrega" ? "DELIVERY" : "RETIRADA",
@@ -1398,7 +1292,7 @@ export function DeliveryCheckout() {
         desconto_frete: descontoFreteFinal,
         acrescimo_clima: acrescimoClimaFinal,
         subtotal_itens: subtotal,
-        cpf_nota: cpfNota.replace(/\D/g, "") || cpfCliente,
+        cpf_nota: cpfNota.replace(/\D/g, "") || cliente?.cpf || null,
         endereco:
           modalidade === "entrega"
             ? {
@@ -1416,17 +1310,15 @@ export function DeliveryCheckout() {
             : null,
         distancia_km: distanciaFinal,
         agendado_para: agendadoPara,
-      });
+      }, { email: emailPagamento, cupons: cuponsPedido });
 
-      if (cuponsPedido.length > 0) {
-        await anexarCuponsPedido(resultado.pedido_id, cuponsPedido);
-      }
+      guardarPedidoLocal(resultado.pedido_id);
 
-      lembrarClienteAnalytics(clienteId);
+      lembrarClienteAnalytics(cliente?.id);
       track("order_created", {
         canal: "delivery",
         pedidoId: resultado.pedido_id,
-        clienteId,
+        clienteId: cliente?.id,
         props: {
           modalidade,
           status_pagamento: statusPagamento,
@@ -1441,16 +1333,7 @@ export function DeliveryCheckout() {
         });
       }
 
-      // A + B: localStorage + cliente_enderecos (mesmo sem login)
-      if (clienteId) {
-        await persistirClienteEEnderecoLocal(
-          clienteId,
-          clienteNome,
-          clienteCelular,
-          emailPagamento,
-        );
-        setGuestClienteId(clienteId);
-      }
+      await persistirDadosEEndereco(clienteNome, clienteCelular, emailPagamento);
 
       if (statusPagamento === "na_loja") {
         limparCarrinho();
@@ -1463,7 +1346,6 @@ export function DeliveryCheckout() {
       const checkout = await iniciarCheckoutAsaas(resultado.pedido_id, {
         email: emailPagamento,
         cpf: cpfNota,
-        clienteId,
       });
 
       // Sacola só limpa após pagamento confirmado (página do pedido / webhook).
@@ -1701,7 +1583,7 @@ export function DeliveryCheckout() {
           <section className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
             <h2 className="font-bold">Cupom</h2>
 
-            {(cliente?.id || guestClienteId) && (
+            {cliente?.id && (
               <button
                 type="button"
                 onClick={() => setMostrarCuponsCliente((v) => !v)}
@@ -1933,7 +1815,7 @@ export function DeliveryCheckout() {
             <div>
               <h2 className="font-bold">Seus dados</h2>
               <p className="text-xs text-zinc-500 mt-0.5">
-                Informe o WhatsApp. Se já tiver cadastro, carregamos seus dados.
+                Informe o WhatsApp, o nome e, se pagar online, o e-mail.
               </p>
             </div>
 
@@ -1963,29 +1845,9 @@ export function DeliveryCheckout() {
                       {mensagemTelefoneInvalido(guestTelefone)}
                     </p>
                   )}
-                {buscandoCliente && (
-                  <p className="text-xs text-zinc-400">Buscando cadastro…</p>
-                )}
-                {telefoneConsultado &&
-                  !buscandoCliente &&
-                  clientePorTelefone && (
-                    <p className="text-xs font-semibold text-emerald-600">
-                      Cadastro encontrado — confira ou edite os dados abaixo.
-                    </p>
-                  )}
-                {telefoneConsultado &&
-                  !buscandoCliente &&
-                  !clientePorTelefone &&
-                  telefoneCelularValido(guestTelefone) && (
-                    <p className="text-xs text-zinc-500">
-                      Novo cliente — preencha nome e e-mail para continuar.
-                    </p>
-                  )}
               </div>
 
-              {telefoneConsultado &&
-                !buscandoCliente &&
-                telefoneDigitosCompleto(guestTelefone) && (
+              {telefoneDigitosCompleto(guestTelefone) && (
                   <>
                     <div className="space-y-1.5">
                       <label
