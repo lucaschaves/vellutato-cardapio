@@ -1,10 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const banco = vi.hoisted(() => ({ rpc: vi.fn() }));
+const banco = vi.hoisted(() => ({
+  functions: { invoke: vi.fn() },
+  auth: { getSession: vi.fn(), verifyOtp: vi.fn() },
+}));
 vi.mock("./supabase", () => ({ supabase: banco }));
 
 import { cadastrarNesteAparelho, cpfDaEntrada, entrarComCelularCpf, lerEntrada, sairDaEntrada } from "./entradaCelular";
-import { guardarPedidoLocal, listarPedidosLocais } from "./meusIdsLocais";
 
 function armazenamento() {
   const m = new Map<string, string>();
@@ -15,57 +17,51 @@ function armazenamento() {
   };
 }
 
-const P1 = "00000000-0000-4000-9000-000000000001";
-const P2 = "00000000-0000-4000-9000-000000000002";
-const MEU = "00000000-0000-4000-9000-000000000009";
+const bia = { nome: " Bia Souza ", celular: "(11) 92222-0000", cpf: "529.982.247-25", email: "b@x.com" };
 
-describe("entrada por celular e CPF", () => {
-  beforeEach(() => {
-    vi.stubGlobal("localStorage", armazenamento());
-    vi.stubGlobal("sessionStorage", armazenamento());
-    banco.rpc.mockReset();
-  });
+beforeEach(() => {
+  vi.stubGlobal("localStorage", armazenamento());
+  vi.stubGlobal("sessionStorage", armazenamento());
+  banco.functions.invoke.mockReset();
+  banco.auth.getSession.mockReset().mockResolvedValue({ data: { session: null } });
+  banco.auth.verifyOtp.mockReset().mockResolvedValue({ error: null });
+});
 
-  it("guarda nome, pontos e pedidos neste aparelho; o CPF só na sessão", async () => {
-    banco.rpc.mockResolvedValue({ data: { ok: true, nome: "Ana", email: "a@x.com", pontos: 7, pedidos: [P1, P2] }, error: null });
+describe("entrar com celular e CPF", () => {
+  it("pede o token ao servidor e abre a sessão", async () => {
+    cadastrarNesteAparelho(bia);
+    banco.functions.invoke.mockResolvedValue({ data: { ok: true, token_hash: "abc" }, error: null });
     await expect(entrarComCelularCpf("(11) 91111-0001", "529.982.247-25")).resolves.toBeNull();
-    expect(banco.rpc).toHaveBeenCalledWith("entrar_celular_cpf", { p_celular: "11911110001", p_cpf: "52998224725" });
-    expect(lerEntrada()).toMatchObject({ nome: "Ana", pontos: 7 });
-    expect(listarPedidosLocais()).toEqual([P1, P2]);
+    expect(banco.functions.invoke).toHaveBeenCalledWith("entrar-celular-cpf", {
+      body: { celular: "11911110001", cpf: "52998224725" },
+    });
+    expect(banco.auth.verifyOtp).toHaveBeenCalledWith({ token_hash: "abc", type: "magiclink" });
     expect(cpfDaEntrada()).toBe("529.982.247-25");
-    expect(localStorage.getItem("vellutato.entrada")).not.toContain("52998224725");
+    expect(lerEntrada()).toBeNull(); // o cadastro só local dá lugar à conta
   });
 
-  it("recusa devolve a mensagem e não guarda nada", async () => {
-    banco.rpc.mockResolvedValue({ data: { ok: false, erro: "Confira os dados." }, error: null });
+  it("recusa devolve a mensagem e não abre sessão", async () => {
+    banco.functions.invoke.mockResolvedValue({ data: { ok: false, erro: "Confira os dados." }, error: null });
     await expect(entrarComCelularCpf("11911110001", "52998224725")).resolves.toBe("Confira os dados.");
-    expect(lerEntrada()).toBeNull();
-    expect(listarPedidosLocais()).toEqual([]);
+    expect(banco.auth.verifyOtp).not.toHaveBeenCalled();
+    expect(cpfDaEntrada()).toBe("");
   });
 
-  it("sair tira o que a entrada trouxe e mantém o que já era do aparelho", async () => {
-    guardarPedidoLocal(MEU);
-    banco.rpc.mockResolvedValue({ data: { ok: true, nome: "Ana", pontos: 0, pedidos: [P1] }, error: null });
-    await entrarComCelularCpf("11911110001", "52998224725");
-    sairDaEntrada();
-    expect(listarPedidosLocais()).toEqual([MEU]);
-    expect(lerEntrada()).toBeNull();
-    expect(cpfDaEntrada()).toBe("");
+  it("não troca a sessão de um administrador neste navegador", async () => {
+    banco.auth.getSession.mockResolvedValue({ data: { session: { user: { app_metadata: { role: "admin" } } } } });
+    await expect(entrarComCelularCpf("11911110001", "52998224725")).resolves.toMatch(/administrador/);
+    expect(banco.functions.invoke).not.toHaveBeenCalled();
   });
 });
 
 describe("cadastro neste aparelho", () => {
-  beforeEach(() => {
-    vi.stubGlobal("localStorage", armazenamento());
-    vi.stubGlobal("sessionStorage", armazenamento());
-    banco.rpc.mockReset();
-  });
-
-  it("guarda no aparelho sem consultar nem gravar no banco", () => {
-    expect(cadastrarNesteAparelho({ nome: " Bia Souza ", celular: "(11) 92222-0000", cpf: "529.982.247-25", email: "b@x.com" })).toBeNull();
-    expect(banco.rpc).not.toHaveBeenCalled();
-    expect(lerEntrada()).toMatchObject({ nome: "Bia Souza", cadastroLocal: true, pedidos: [] });
-    expect(cpfDaEntrada()).toBe("529.982.247-25");
+  it("guarda no aparelho sem consultar o servidor, e sair apaga", () => {
+    expect(cadastrarNesteAparelho(bia)).toBeNull();
+    expect(banco.functions.invoke).not.toHaveBeenCalled();
+    expect(lerEntrada()).toEqual({ nome: "Bia Souza", cadastroLocal: true });
     expect(localStorage.getItem("vellutato.entrada")).not.toContain("52998224725");
+    sairDaEntrada();
+    expect(lerEntrada()).toBeNull();
+    expect(cpfDaEntrada()).toBe("");
   });
 });

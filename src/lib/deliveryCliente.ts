@@ -101,8 +101,15 @@ export async function buscarClientePorAuthUserId(
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  if (!data) return null;
-  return mapClienteDelivery(data);
+  if (data) return mapClienteDelivery(data);
+
+  // acesso por celular e CPF: o cadastro é ligado à sessão pelo banco, não por auth_user_id
+  const meus = await supabase.rpc("meus_cliente_ids");
+  const id = (meus.data as string[] | null)?.[0];
+  if (meus.error || !id) return null;
+  const porId = await supabase.from("clientes").select(SELECT_CLIENTE_DELIVERY).eq("id", id).maybeSingle();
+  if (porId.error) throw new Error(porId.error.message);
+  return porId.data ? mapClienteDelivery(porId.data) : null;
 }
 
 export async function buscarClienteDeliveryPorCelular(

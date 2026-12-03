@@ -41,3 +41,7 @@ verify_jwt = false
 [functions.ifood-admin]
 # Admin JWT (app_metadata.role = admin)
 verify_jwt = true
+
+[functions.entrar-celular-cpf]
+# Quem entra ainda não tem sessão; a function confere a apikey e o banco limita as tentativas
+verify_jwt = false

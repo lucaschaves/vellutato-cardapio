@@ -30,13 +30,8 @@ export function EntradaCelularCpf({ onMudar }: { onMudar: () => void }) {
       <div className="rounded-2xl border border-cookie-primary/30 bg-white p-4 shadow-sm space-y-2">
         <p className="text-lg font-bold">Olá, {entrada.nome.split(" ")[0]}</p>
         <p className="text-sm text-zinc-600">
-          {entrada.cadastroLocal ? (
-            "Seus dados já preenchem os pedidos. Depois do primeiro pedido pago, você pode entrar em qualquer aparelho."
-          ) : (
-            <>
-              Você tem <strong>{entrada.pontos}</strong> {entrada.pontos === 1 ? "ponto" : "pontos"}.
-            </>
-          )}
+          Seus dados já preenchem os pedidos. Depois do primeiro pedido pago, toque em Sair e entre com
+          celular e CPF para ver pontos, cupons e endereços.
         </p>
         <div className="flex items-center justify-between gap-3">
           <Link to={urlDelivery("/pedidos")} className="text-sm font-semibold text-cookie-primary">
