@@ -70,6 +70,7 @@ import { DeliveryLayout } from "../pages/delivery/DeliveryLayout";
 import { DeliveryPedido } from "../pages/delivery/DeliveryPedido";
 import { DeliveryPedidos } from "../pages/delivery/DeliveryPedidos";
 import { Login } from "../pages/Login";
+import { destinoSemAcessoAoPainel } from "../lib/adminAuth";
 
 /** /cardapio-toten/* → /totem/* */
 function RedirecionarTotenLegado() {
@@ -98,7 +99,7 @@ function RedirecionarDeliveryLegado() {
 }
 
 const RotaProtegida = () => {
-  const { sessao, carregando, ehAdmin } = useAuth();
+  const { sessao, carregando } = useAuth();
 
   if (carregando) {
     return (
@@ -108,15 +109,12 @@ const RotaProtegida = () => {
     );
   }
 
-  if (!sessao) {
+  const destino = destinoSemAcessoAoPainel(sessao);
+  if (destino) {
     console.warn(
       "[AVISO DE SEGURANÇA] Tentativa de acesso bloqueada. Redirecionando para login.",
     );
-    return <Navigate to="/login" replace />;
-  }
-
-  if (!ehAdmin) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={destino} replace />;
   }
 
   return <AdminLayout />;
