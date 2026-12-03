@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import { EntradaCelularCpf } from "../../components/EntradaCelularCpf";
+import { sairDaEntrada } from "../../lib/entradaCelular";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import {
@@ -20,6 +22,13 @@ export function ContaNoAparelho() {
     return { nome: g?.nome ?? "", telefone: g?.telefone ?? "", email: g?.email ?? "" };
   });
   const [endereco, setEndereco] = useState(() => lerEnderecoDeliveryLocal());
+  const [versaoEntrada, setVersaoEntrada] = useState(0);
+
+  const relerDoAparelho = () => {
+    const g = lerGuestDeliveryLocal();
+    setDados({ nome: g?.nome ?? "", telefone: g?.telefone ?? "", email: g?.email ?? "" });
+    setEndereco(lerEnderecoDeliveryLocal());
+  };
 
   const salvar = () => {
     const erro = dados.telefone ? mensagemTelefoneInvalido(dados.telefone) : null;
@@ -38,6 +47,8 @@ export function ContaNoAparelho() {
   };
 
   const apagarTudo = () => {
+    sairDaEntrada();
+    setVersaoEntrada((v) => v + 1);
     apagarDadosDeliveryLocal();
     limparRascunhoEndereco();
     setDados({ nome: "", telefone: "", email: "" });
@@ -68,6 +79,8 @@ export function ContaNoAparelho() {
         <p className="text-sm text-zinc-500">Dados guardados neste aparelho para agilizar o próximo pedido.</p>
       </div>
 
+      <EntradaCelularCpf key={versaoEntrada} onMudar={relerDoAparelho} />
+
       <div className="rounded-2xl border border-zinc-200 bg-white p-4 space-y-3 shadow-sm">
         {campo("Nome completo", "nome", { autoComplete: "name" })}
         {campo("Telefone / WhatsApp", "telefone", { inputMode: "tel", autoComplete: "tel", maxLength: 15 })}
@@ -90,8 +103,8 @@ export function ContaNoAparelho() {
       )}
 
       <p className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-        Pontos e cupons da sua conta estão temporariamente indisponíveis. Códigos de cupom continuam
-        valendo na hora do pedido.
+        Resgate de pontos e cupons exclusivos da conta estão temporariamente indisponíveis. Códigos de
+        cupom continuam valendo na hora do pedido.
       </p>
 
       <div className="flex flex-col items-center gap-2">

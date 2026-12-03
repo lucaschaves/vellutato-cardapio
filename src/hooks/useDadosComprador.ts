@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { cpfDaEntrada } from "../lib/entradaCelular";
 import { lerGuestDeliveryLocal, salvarGuestDeliveryLocal } from "../lib/deliveryGuestStorage";
 import { dadosParaCheckout, preferirConta } from "../lib/preencherCliente";
 import { useDeliveryCliente } from "./useDeliveryCliente";
@@ -15,7 +16,7 @@ export function useDadosComprador() {
   const [nome, setNome] = useState(aparelho.nome);
   const [telefone, setTelefone] = useState(aparelho.telefone);
   const [email, setEmail] = useState(aparelho.email);
-  const [cpf, setCpf] = useState("");
+  const [cpf, setCpf] = useState(cpfDaEntrada);
 
   const { usuario, cliente } = useDeliveryCliente();
   const chaveConta = usuario ? `${usuario.id}:${cliente?.id ?? ""}` : null;
@@ -26,7 +27,7 @@ export function useDadosComprador() {
     setNome((v) => preferirConta(v, aparelho.nome, conta.nome));
     setTelefone((v) => preferirConta(v, aparelho.telefone, conta.telefone));
     setEmail((v) => preferirConta(v, aparelho.email, conta.email));
-    setCpf((v) => preferirConta(v, "", conta.cpf));
+    setCpf((v) => preferirConta(v, cpfDaEntrada(), conta.cpf));
   }
 
   return {

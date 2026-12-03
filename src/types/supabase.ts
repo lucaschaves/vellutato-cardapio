@@ -2525,6 +2525,10 @@ export type Database = {
             }
             Returns: string
           }
+      entrar_celular_cpf: {
+        Args: { p_celular: string; p_cpf: string }
+        Returns: Json
+      }
       proximo_dia_retirada: {
         Args: { p_a_partir_de: string; p_dias: number }
         Returns: string
