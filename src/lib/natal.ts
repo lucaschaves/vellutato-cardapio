@@ -118,3 +118,14 @@ export function destinoProdutoEvento(produto: {
   if (produto.colecao_evento === "natal") return "/natal";
   return produto.canal_evento ? "/eventos" : null;
 }
+
+/** Chamada de urgência do banner, contada em dias do calendário da loja. Sem data ou encerrado: null. */
+export function chamadaPrazoNatal(agora: Date, encerraEm: string | null): string | null {
+  if (!encerraEm || encomendasEncerradas(agora, encerraEm)) return null;
+  const dias = Math.round(
+    (Date.parse(hojeLoja(new Date(encerraEm))) - Date.parse(hojeLoja(agora))) / 86_400_000,
+  );
+  if (dias <= 0) return "Hoje é o último dia para encomendar";
+  if (dias === 1) return "Encomendas terminam amanhã";
+  return `Faltam ${dias} dias para encomendar`;
+}
