@@ -1,4 +1,6 @@
+import { Maximize2 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
+import { FotoTelaCheia } from "./FotoTelaCheia";
 
 type Props = {
   fotos: string[];
@@ -9,11 +11,12 @@ type Props = {
   children?: ReactNode;
 };
 
-/** Foto do produto. Com mais de uma, o cliente passa com o dedo ou toca na miniatura. */
+/** Foto do produto. Com mais de uma, o cliente passa com o dedo ou toca na miniatura. Tocar abre a foto inteira. */
 export function GaleriaFotos({ fotos, nome, className = "bg-zinc-100", children }: Props) {
   const [atual, setAtual] = useState(0);
   const trilho = useRef<HTMLDivElement>(null);
   const varias = fotos.length > 1;
+  const [ampliada, setAmpliada] = useState<number | null>(null);
 
   const irPara = (i: number) => {
     const el = trilho.current;
@@ -33,16 +36,33 @@ export function GaleriaFotos({ fotos, nome, className = "bg-zinc-100", children 
           className="flex h-full w-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {fotos.map((foto, i) => (
-            <img
+            <button
               key={foto}
-              src={foto}
-              alt={varias ? `${nome} (foto ${i + 1} de ${fotos.length})` : nome}
-              loading={i === 0 ? "eager" : "lazy"}
-              className="h-full w-full shrink-0 snap-center object-cover"
-            />
+              type="button"
+              onClick={() => setAmpliada(i)}
+              aria-label={`Ampliar foto ${i + 1} de ${nome}`}
+              className="h-full w-full shrink-0 snap-center cursor-zoom-in"
+            >
+              <img
+                src={foto}
+                alt={varias ? `${nome} (foto ${i + 1} de ${fotos.length})` : nome}
+                loading={i === 0 ? "eager" : "lazy"}
+                className="h-full w-full object-cover"
+              />
+            </button>
           ))}
         </div>
         {children}
+        {fotos.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setAmpliada(atual)}
+            className="absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-xs font-bold text-white"
+          >
+            <Maximize2 size={14} aria-hidden="true" />
+            Ver foto inteira
+          </button>
+        )}
         {varias && (
           <span className="absolute bottom-3 right-3 rounded-full bg-black/60 px-2.5 py-1 text-xs font-bold text-white tabular-nums">
             {atual + 1}/{fotos.length}
@@ -68,6 +88,7 @@ export function GaleriaFotos({ fotos, nome, className = "bg-zinc-100", children 
           ))}
         </div>
       )}
+      <FotoTelaCheia fotos={fotos} nome={nome} inicial={ampliada} onFechar={() => setAmpliada(null)} />
     </div>
   );
 }
