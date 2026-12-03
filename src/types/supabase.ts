@@ -1985,6 +1985,7 @@ export type Database = {
           ficha_embalagem_levar_rapido_id: string | null
           ficha_embalagem_viagem_id: string | null
           ficha_produto_id: string | null
+          fotos_extras: string[]
           id: string
           imagem_url: string | null
           medida_unidade:
@@ -2028,6 +2029,7 @@ export type Database = {
           ficha_embalagem_levar_rapido_id?: string | null
           ficha_embalagem_viagem_id?: string | null
           ficha_produto_id?: string | null
+          fotos_extras?: string[]
           id?: string
           imagem_url?: string | null
           medida_unidade?:
@@ -2071,6 +2073,7 @@ export type Database = {
           ficha_embalagem_levar_rapido_id?: string | null
           ficha_embalagem_viagem_id?: string | null
           ficha_produto_id?: string | null
+          fotos_extras?: string[]
           id?: string
           imagem_url?: string | null
           medida_unidade?:

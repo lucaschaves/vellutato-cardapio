@@ -13,6 +13,9 @@ import {
   buscarDisponibilidadeEncomenda,
   type DisponibilidadeEncomenda,
 } from "../../lib/encomendaProgramada";
+import { GaleriaFotos } from "../../components/GaleriaFotos";
+import { useFotosExtras } from "../../hooks/useFotosExtras";
+import { listaFotos } from "../../lib/fotosProduto";
 import { TagMedidaProduto } from "../../components/TagMedidaProduto";
 import { supabase } from "../../lib/supabase";
 import { track } from "../../lib/analytics";
@@ -129,6 +132,8 @@ export function DeliveryItem() {
   );
   const [intencaoRetirada, setIntencaoRetirada] =
     useState<IntencaoRetirada>("agora");
+
+  const fotosExtras = useFotosExtras(id);
 
   useEffect(() => {
     if (!id) return;
@@ -460,14 +465,12 @@ export function DeliveryItem() {
 
   return (
     <div className="pb-28 -mt-2">
-      <div className="relative rounded-3xl overflow-hidden bg-zinc-100 aspect-[4/3]">
-        {produto.imagem_url ? (
-          <img
-            src={produto.imagem_url}
-            alt={produto.nome}
-            className="h-full w-full object-cover"
-          />
-        ) : null}
+      <GaleriaFotos
+        key={produto.id}
+        fotos={listaFotos(produto.imagem_url, fotosExtras)}
+        nome={produto.nome}
+        className="bg-zinc-100"
+      >
         <TagMedidaProduto
           valor={produto.medida_valor}
           unidade={produto.medida_unidade}
@@ -475,7 +478,7 @@ export function DeliveryItem() {
           tamanho="md"
           className="absolute top-3 right-3 z-10"
         />
-      </div>
+      </GaleriaFotos>
 
       <div className="mt-4 space-y-1">
         {dispEncomenda && <AvisoEncomenda disp={dispEncomenda} className="mb-3" />}
