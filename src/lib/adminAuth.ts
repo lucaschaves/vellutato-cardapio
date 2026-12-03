@@ -10,3 +10,11 @@ export function usuarioEhAdmin(user: User | null | undefined): boolean {
 export function sessaoEhAdmin(sessao: Session | null | undefined): boolean {
   return usuarioEhAdmin(sessao?.user);
 }
+
+/**
+ * Para onde mandar quem tentou abrir o painel; null = pode entrar. Quem está com sessão de cliente neste
+ * navegador (ex.: entrou por celular e CPF) também vai ao login, para trocar pela conta da loja.
+ */
+export function destinoSemAcessoAoPainel(sessao: Session | null | undefined): "/login" | null {
+  return sessaoEhAdmin(sessao) ? null : "/login";
+}
