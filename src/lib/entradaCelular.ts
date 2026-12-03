@@ -1,38 +1,24 @@
 /**
- * Acesso PROVISÓRIO por celular + CPF, até o login completo. O banco só responde para o CPF que aparece nos
- * pedidos pagos daquele cadastro e limita as tentativas. Não cria sessão: traz nome, pontos e pedidos
- * recentes para este aparelho.
+ * Login PROVISÓRIO por celular + CPF, até o login completo. O servidor confere (só vale o CPF dos pedidos
+ * pagos, com limite de tentativas) e abre uma sessão de verdade: pontos, cupons, endereços e pedidos.
  */
+import { sessaoEhAdmin } from "./adminAuth";
 import { formatarCpf } from "./deliveryCliente";
 import { apagarDadosDeliveryLocal, salvarGuestDeliveryLocal } from "./deliveryGuestStorage";
-import { guardarPedidoLocal, listarPedidosLocais, removerPedidosLocais } from "./meusIdsLocais";
 import { supabase } from "./supabase";
-import { formatarTelefoneBr } from "./telefone";
 
 const CHAVE = "vellutato.entrada";
 const CHAVE_CPF = "vellutato.entrada-cpf";
 
-export type Entrada = {
-  nome: string;
-  pontos: number;
-  pedidos: string[];
-  /** Cadastro feito agora, só neste aparelho: o banco passa a conhecer no primeiro pedido pago. */
-  cadastroLocal?: boolean;
-};
+/** Cadastro feito só neste aparelho: o banco passa a conhecer no primeiro pedido pago. */
+export type Entrada = { nome: string; cadastroLocal: true };
 
-type Resposta = {
-  ok?: boolean;
-  erro?: string;
-  nome?: string;
-  email?: string | null;
-  pontos?: number;
-  pedidos?: string[];
-};
+type Resposta = { ok?: boolean; erro?: string; token_hash?: string };
 
 export function lerEntrada(): Entrada | null {
   try {
     const e = JSON.parse(localStorage.getItem(CHAVE) ?? "null") as Entrada | null;
-    return e?.nome ? e : null;
+    return e?.nome && e.cadastroLocal ? e : null;
   } catch {
     return null;
   }
@@ -47,32 +33,43 @@ export function cpfDaEntrada(): string {
   }
 }
 
-/** Devolve a mensagem de erro, ou null quando entrou. */
-export async function entrarComCelularCpf(celular: string, cpf: string): Promise<string | null> {
-  const digitos = celular.replace(/\D/g, "");
-  const cpfDigitos = cpf.replace(/\D/g, "");
-  const { data, error } = await supabase.rpc("entrar_celular_cpf", { p_celular: digitos, p_cpf: cpfDigitos });
-  if (error) return "Não foi possível entrar agora. Tente novamente.";
-  const r = (data ?? {}) as Resposta;
-  if (!r.ok || !r.nome) return r.erro ?? "Não foi possível entrar.";
+function guardarCpf(cpf: string): void {
   try {
-    const jaTinha = new Set(listarPedidosLocais());
-    const trazidos = (r.pedidos ?? []).filter((id) => !jaTinha.has(id));
-    // guarda do mais antigo para o mais novo: a lista local fica com o mais novo primeiro
-    [...(r.pedidos ?? [])].reverse().forEach(guardarPedidoLocal);
-    salvarGuestDeliveryLocal({ nome: r.nome, telefone: formatarTelefoneBr(digitos), email: r.email ?? "" });
-    localStorage.setItem(CHAVE, JSON.stringify({ nome: r.nome, pontos: Number(r.pontos) || 0, pedidos: trazidos }));
-    sessionStorage.setItem(CHAVE_CPF, formatarCpf(cpfDigitos));
+    sessionStorage.setItem(CHAVE_CPF, formatarCpf(cpf));
   } catch {
-    return "Este navegador não permite guardar o acesso.";
+    /* sem armazenamento: o CPF é pedido de novo no pagamento */
   }
-  return null;
 }
 
-export function sairDaEntrada(): void {
-  const entrada = lerEntrada();
+/** Devolve a mensagem de erro, ou null quando entrou. */
+export async function entrarComCelularCpf(celular: string, cpf: string): Promise<string | null> {
+  const { data: atual } = await supabase.auth.getSession();
+  if (sessaoEhAdmin(atual.session)) {
+    return "Este navegador está com a conta de administrador. Saia dela ou use uma aba anônima.";
+  }
+  const digitos = celular.replace(/\D/g, "");
+  const cpfDigitos = cpf.replace(/\D/g, "");
+  const falha = "Não foi possível entrar agora. Tente novamente.";
+  const { data, error } = await supabase.functions.invoke("entrar-celular-cpf", {
+    body: { celular: digitos, cpf: cpfDigitos },
+  });
+  if (error) return falha;
+  const r = (data ?? {}) as Resposta;
+  if (!r.ok || !r.token_hash) return r.erro ?? falha;
+  // antes de abrir a sessão: as telas que reagem ao login já encontram o CPF
+  guardarCpf(cpfDigitos);
   try {
-    if (entrada) removerPedidosLocais(entrada.pedidos ?? []);
+    localStorage.removeItem(CHAVE);
+  } catch {
+    /* sem armazenamento */
+  }
+  const sessao = await supabase.auth.verifyOtp({ token_hash: r.token_hash, type: "magiclink" });
+  return sessao.error ? falha : null;
+}
+
+/** Apaga o que o acesso deixou neste aparelho (a sessão é encerrada por quem chama). */
+export function sairDaEntrada(): void {
+  try {
     apagarDadosDeliveryLocal();
     localStorage.removeItem(CHAVE);
     sessionStorage.removeItem(CHAVE_CPF);
@@ -81,10 +78,7 @@ export function sairDaEntrada(): void {
   }
 }
 
-/**
- * Cadastro rápido: fica só neste aparelho e preenche os checkouts. Nada vai ao banco aqui, para ninguém
- * "reservar" o celular de outra pessoa. Devolve a mensagem de erro, ou null.
- */
+/** Cadastro rápido: fica só neste aparelho, para ninguém "reservar" o celular de outra pessoa. */
 export function cadastrarNesteAparelho(dados: {
   nome: string;
   celular: string;
@@ -94,10 +88,10 @@ export function cadastrarNesteAparelho(dados: {
   const nome = dados.nome.trim();
   try {
     salvarGuestDeliveryLocal({ nome, telefone: dados.celular, email: dados.email });
-    localStorage.setItem(CHAVE, JSON.stringify({ nome, pontos: 0, pedidos: [], cadastroLocal: true }));
-    sessionStorage.setItem(CHAVE_CPF, formatarCpf(dados.cpf.replace(/D/g, "")));
+    localStorage.setItem(CHAVE, JSON.stringify({ nome, cadastroLocal: true }));
   } catch {
     return "Este navegador não permite guardar o cadastro.";
   }
+  guardarCpf(dados.cpf.replace(/\D/g, ""));
   return null;
 }

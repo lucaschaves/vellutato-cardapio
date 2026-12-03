@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dadosParaCheckout, preferirConta } from "./preencherCliente";
+import { dadosParaCheckout, emailDoCliente, preferirConta } from "./preencherCliente";
 
 describe("dadosParaCheckout", () => {
   it("usa o cadastro, já formatado", () => {
@@ -26,5 +26,13 @@ describe("preferirConta", () => {
   });
   it("conta sem o dado não apaga o campo", () => {
     expect(preferirConta("Maria Aparelho", "Maria Aparelho", "")).toBe("Maria Aparelho");
+  });
+});
+
+describe("e-mail do acesso por celular", () => {
+  it("o endereço interno nunca aparece como e-mail do cliente", () => {
+    expect(emailDoCliente("acesso-123@acesso.vellutato.invalid")).toBe("");
+    expect(emailDoCliente("m@example.com")).toBe("m@example.com");
+    expect(dadosParaCheckout({ nome: "Ana" }, "acesso-123@acesso.vellutato.invalid").email).toBe("");
   });
 });

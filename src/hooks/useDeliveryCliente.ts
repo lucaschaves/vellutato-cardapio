@@ -5,6 +5,7 @@ import {
   cadastroDeliveryCompleto,
   type ClienteDelivery,
 } from "../lib/deliveryCliente";
+import { sairDaEntrada } from "../lib/entradaCelular";
 
 export function useDeliveryCliente() {
   const {
@@ -50,7 +51,11 @@ export function useDeliveryCliente() {
     entrarComGoogle,
     enviarOtpSms,
     verificarOtpSms,
-    sair,
+    // sair do delivery também apaga o que ficou neste aparelho
+    sair: async () => {
+      sairDaEntrada();
+      await sair();
+    },
     recarregar,
   };
 }

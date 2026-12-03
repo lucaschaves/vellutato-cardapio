@@ -9,6 +9,7 @@ import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { useDeliveryCliente } from "../../hooks/useDeliveryCliente";
 import { cpfDaEntrada } from "../../lib/entradaCelular";
+import { emailDoCliente } from "../../lib/preencherCliente";
 import { useRevalidarCupomCarrinho } from "../../hooks/useRevalidarCupomCarrinho";
 import {
   buscarCuponsDoCliente,
@@ -475,7 +476,7 @@ export function DeliveryCheckout() {
     if (cliente?.nome) setGuestNome(cliente.nome);
     if (cliente?.celular) setGuestTelefone(formatarTelefoneBr(cliente.celular));
     if (cliente?.email) setGuestEmail(cliente.email);
-    else if (usuario?.email) setGuestEmail(usuario.email);
+    else if (emailDoCliente(usuario?.email)) setGuestEmail(emailDoCliente(usuario?.email));
   }, [cliente, usuario?.email]);
 
   const carregarEnderecosCliente = (clienteId: string) => {
