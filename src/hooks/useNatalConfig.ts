@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { natalVisivel } from "../lib/natal";
 import { supabase } from "../lib/supabase";
 
-export type NatalConfigPublica = { ativo: boolean; encerra_em: string | null };
+export type NatalConfigPublica = {
+  ativo: boolean;
+  encerra_em: string | null;
+  retirada_ate: string | null;
+};
 
 /** Config da campanha de Natal. `pronto` só depois da carga (sucesso ou erro). */
 export function useNatalConfig() {
@@ -13,7 +17,7 @@ export function useNatalConfig() {
     let ativo = true;
     void supabase
       .from("natal_config")
-      .select("ativo, encerra_em")
+      .select("ativo, encerra_em, retirada_ate")
       .limit(1)
       .maybeSingle()
       .then(({ data, error }) => {

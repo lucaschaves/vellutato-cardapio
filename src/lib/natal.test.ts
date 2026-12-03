@@ -6,6 +6,7 @@ import {
   limiteRetiradaNatal,
   mensagemErroNatal,
   natalVisivel,
+  chamadaPrazoNatal,
   proximaRetiradaNatal,
   type HorarioLoja,
   type ProdutoNatal,
@@ -179,5 +180,26 @@ describe("destinoProdutoEvento", () => {
   it("produto normal fica na página do item", () => {
     expect(destinoProdutoEvento({ canal_evento: false, colecao_evento: "evento" })).toBeNull();
     expect(destinoProdutoEvento({})).toBeNull();
+  });
+});
+
+describe("chamadaPrazoNatal", () => {
+  const fim = "2026-12-20T23:00:00-03:00";
+  it("conta os dias do calendário da loja", () => {
+    expect(chamadaPrazoNatal(new Date("2026-12-03T10:00:00-03:00"), fim)).toBe(
+      "Faltam 17 dias para encomendar",
+    );
+  });
+  it("avisa a véspera e o último dia, mesmo perto da meia-noite UTC", () => {
+    expect(chamadaPrazoNatal(new Date("2026-12-19T22:30:00-03:00"), fim)).toBe(
+      "Encomendas terminam amanhã",
+    );
+    expect(chamadaPrazoNatal(new Date("2026-12-20T08:00:00-03:00"), fim)).toBe(
+      "Hoje é o último dia para encomendar",
+    );
+  });
+  it("não inventa urgência sem data ou depois do fim", () => {
+    expect(chamadaPrazoNatal(new Date("2026-12-03T10:00:00-03:00"), null)).toBeNull();
+    expect(chamadaPrazoNatal(new Date("2026-12-21T10:00:00-03:00"), fim)).toBeNull();
   });
 });
