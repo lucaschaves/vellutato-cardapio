@@ -3,6 +3,7 @@ import { guardarPedidoLocal } from "../../lib/meusIdsLocais";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
+import { useDadosComprador } from "../../hooks/useDadosComprador";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import {
@@ -33,11 +34,9 @@ export function DeliveryEventosCheckout() {
   const navigate = useNavigate();
   const itens = useEventosCartStore((s) => s.itens);
   const limpar = useEventosCartStore((s) => s.limpar);
-  const [nome, setNome] = useState("");
+  const { nome, setNome, telefone, setTelefone, email, setEmail, cpf, setCpf, daConta, doAparelho, lembrar } =
+    useDadosComprador();
   const [quemRetira, setQuemRetira] = useState("");
-  const [telefone, setTelefone] = useState("");
-  const [email, setEmail] = useState("");
-  const [cpf, setCpf] = useState("");
   const [data, setData] = useState("");
   const [hora, setHora] = useState("");
   const [opcoesHora, setOpcoesHora] = useState<string[]>([]);
@@ -186,6 +185,7 @@ export function DeliveryEventosCheckout() {
       const pedidoId = payload?.pedido_id;
       if (!pedidoId) throw new Error("Pedido não retornado.");
       guardarPedidoLocal(pedidoId);
+      lembrar();
       limpar();
       const checkout = await iniciarCheckoutAsaas(pedidoId, {
         email,
@@ -241,6 +241,11 @@ export function DeliveryEventosCheckout() {
           Campos com <span className="text-cookie-primary font-bold">*</span> são
           obrigatórios.
         </p>
+        {(daConta || doAparelho) && (
+          <p className="text-xs font-semibold text-emerald-800">
+            Preenchemos com os seus dados. Confira antes de pagar.
+          </p>
+        )}
         <Campo label="Nome completo" obrigatorio>
           <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome e sobrenome" />
         </Campo>
