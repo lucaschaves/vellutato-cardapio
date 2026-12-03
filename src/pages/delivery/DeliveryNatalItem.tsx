@@ -2,6 +2,9 @@ import { Check, Minus, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
+import { GaleriaFotos } from "../../components/GaleriaFotos";
+import { useFotosExtras } from "../../hooks/useFotosExtras";
+import { listaFotos } from "../../lib/fotosProduto";
 import { TagMedidaProduto } from "../../components/TagMedidaProduto";
 import { Button } from "../../components/ui/button";
 import { rotuloAdicionaisProduto } from "../../lib/adicionaisProduto";
@@ -99,6 +102,7 @@ function PaginaProduto({ produto: p, aberto }: { produto: ProdutoNatal; aberto: 
   const [qtd, setQtd] = useState(1);
   const [marcados, setMarcados] = useState<string[]>([]);
   const [obs, setObs] = useState("");
+  const fotosExtras = useFotosExtras(p.id);
 
   // Vindo de uma lista rolada, o produto abre no topo.
   useEffect(() => {
@@ -128,10 +132,12 @@ function PaginaProduto({ produto: p, aberto }: { produto: ProdutoNatal; aberto: 
 
   return (
     <div className="pb-28 -mt-2">
-      <div className="relative rounded-3xl overflow-hidden bg-red-50 aspect-[4/3]">
-        {p.imagem_url ? (
-          <img src={p.imagem_url} alt={p.nome} className="h-full w-full object-cover" />
-        ) : null}
+      <GaleriaFotos
+        key={p.id}
+        fotos={listaFotos(p.imagem_url, fotosExtras)}
+        nome={p.nome}
+        className="bg-red-50"
+      >
         <TagMedidaProduto
           valor={p.medida_valor}
           unidade={p.medida_unidade}
@@ -139,7 +145,7 @@ function PaginaProduto({ produto: p, aberto }: { produto: ProdutoNatal; aberto: 
           tamanho="md"
           className="absolute top-3 right-3 z-10"
         />
-      </div>
+      </GaleriaFotos>
 
       <div className="mt-4 space-y-1">
         <h1 className="text-2xl font-black leading-tight">{p.nome}</h1>

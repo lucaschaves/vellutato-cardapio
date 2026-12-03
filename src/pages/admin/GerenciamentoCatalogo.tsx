@@ -36,6 +36,8 @@ import {
   type RegraEncomendaDiaEditavel,
   type TemplateEncomenda,
 } from "../../lib/encomendaProgramada";
+import { CamposFotosExtras } from "../../components/admin/CamposFotosExtras";
+import { fotosExtrasParaPayload, listaFotos } from "../../lib/fotosProduto";
 import {
   CamposProdutoEvento,
   FORM_EVENTO_VAZIO,
@@ -150,6 +152,10 @@ export function GerenciamentoCatalogo() {
   const [imagemFila, setImagemFila] = useState<File | null>(null);
   const [videoFila, setVideoFila] = useState<File | null>(null);
   const [imagemUrlAtual, setImagemUrlAtual] = useState<string | null>(null);
+  // Fotos extras: o que veio do banco, o que fica e o que será enviado.
+  const [fotosExtrasOriginais, setFotosExtrasOriginais] = useState<string[]>([]);
+  const [fotosExtras, setFotosExtras] = useState<string[]>([]);
+  const [fotosExtrasFila, setFotosExtrasFila] = useState<File[]>([]);
   const [videoUrlAtual, setVideoUrlAtual] = useState<string | null>(null);
 
   const modoEdicao = Boolean(produtoEditandoId);
@@ -316,6 +322,10 @@ export function GerenciamentoCatalogo() {
           isUnidadeMedida(data.medida_unidade) ? data.medida_unidade : "",
         );
         setImagemUrlAtual(data.imagem_url);
+        const extras = listaFotos(null, (data as { fotos_extras?: unknown }).fotos_extras);
+        setFotosExtrasOriginais(extras);
+        setFotosExtras(extras);
+        setFotosExtrasFila([]);
         setVideoUrlAtual(data.video_url);
         setImagemFila(null);
         setVideoFila(null);
@@ -388,6 +398,9 @@ export function GerenciamentoCatalogo() {
     setVideoFila(null);
     setImagemUrlAtual(null);
     setVideoUrlAtual(null);
+    setFotosExtrasOriginais([]);
+    setFotosExtras([]);
+    setFotosExtrasFila([]);
     if (manterCategoria && categorias.length > 0) {
       setCategoriaId(categorias[0].id);
     }
@@ -453,6 +466,13 @@ export function GerenciamentoCatalogo() {
       if (imagemFila) {
         imagemUrl = await fazerUploadMidia(imagemFila, "imagens");
         if (!imagemUrl) throw new Error("Upload da imagem falhou.");
+      }
+
+      const extrasFinais = [...fotosExtras];
+      for (const arquivo of fotosExtrasFila) {
+        const url = await fazerUploadMidia(arquivo, "imagens");
+        if (!url) throw new Error("Upload de foto extra falhou.");
+        extrasFinais.push(url);
       }
 
       let videoUrl = videoUrlAtual;
@@ -544,6 +564,7 @@ export function GerenciamentoCatalogo() {
         destaque: produtoEvento ? false : destaque,
         categoria_id: categoriaIdFinal,
         imagem_url: imagemUrl,
+        ...fotosExtrasParaPayload(fotosExtrasOriginais, extrasFinais),
         video_url: videoUrl,
         controlar_estoque: produtoEvento
           ? false
@@ -1271,6 +1292,15 @@ export function GerenciamentoCatalogo() {
               </div>
             )}
           </div>
+
+          <CamposFotosExtras
+            urls={fotosExtras}
+            arquivos={fotosExtrasFila}
+            onChange={(urls, arquivos) => {
+              setFotosExtras(urls);
+              setFotosExtrasFila(arquivos);
+            }}
+          />
 
           {!evento.canal && (
           <div className="border-2 border-dashed border-gray-300 dark:border-gray-700 rounded-2xl p-6 flex flex-col items-center justify-center bg-gray-50 dark:bg-[#1a1815]/50 relative transition-colors hover:border-cookie-primary min-h-[160px]">
