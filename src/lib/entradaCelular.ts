@@ -12,7 +12,13 @@ import { formatarTelefoneBr } from "./telefone";
 const CHAVE = "vellutato.entrada";
 const CHAVE_CPF = "vellutato.entrada-cpf";
 
-export type Entrada = { nome: string; pontos: number; pedidos: string[] };
+export type Entrada = {
+  nome: string;
+  pontos: number;
+  pedidos: string[];
+  /** Cadastro feito agora, só neste aparelho: o banco passa a conhecer no primeiro pedido pago. */
+  cadastroLocal?: boolean;
+};
 
 type Resposta = {
   ok?: boolean;
@@ -73,4 +79,25 @@ export function sairDaEntrada(): void {
   } catch {
     /* sem armazenamento não há o que apagar */
   }
+}
+
+/**
+ * Cadastro rápido: fica só neste aparelho e preenche os checkouts. Nada vai ao banco aqui, para ninguém
+ * "reservar" o celular de outra pessoa. Devolve a mensagem de erro, ou null.
+ */
+export function cadastrarNesteAparelho(dados: {
+  nome: string;
+  celular: string;
+  cpf: string;
+  email: string;
+}): string | null {
+  const nome = dados.nome.trim();
+  try {
+    salvarGuestDeliveryLocal({ nome, telefone: dados.celular, email: dados.email });
+    localStorage.setItem(CHAVE, JSON.stringify({ nome, pontos: 0, pedidos: [], cadastroLocal: true }));
+    sessionStorage.setItem(CHAVE_CPF, formatarCpf(dados.cpf.replace(/D/g, "")));
+  } catch {
+    return "Este navegador não permite guardar o cadastro.";
+  }
+  return null;
 }

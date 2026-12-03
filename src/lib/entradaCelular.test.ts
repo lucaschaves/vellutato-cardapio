@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const banco = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock("./supabase", () => ({ supabase: banco }));
 
-import { cpfDaEntrada, entrarComCelularCpf, lerEntrada, sairDaEntrada } from "./entradaCelular";
+import { cadastrarNesteAparelho, cpfDaEntrada, entrarComCelularCpf, lerEntrada, sairDaEntrada } from "./entradaCelular";
 import { guardarPedidoLocal, listarPedidosLocais } from "./meusIdsLocais";
 
 function armazenamento() {
@@ -51,5 +51,21 @@ describe("entrada por celular e CPF", () => {
     expect(listarPedidosLocais()).toEqual([MEU]);
     expect(lerEntrada()).toBeNull();
     expect(cpfDaEntrada()).toBe("");
+  });
+});
+
+describe("cadastro neste aparelho", () => {
+  beforeEach(() => {
+    vi.stubGlobal("localStorage", armazenamento());
+    vi.stubGlobal("sessionStorage", armazenamento());
+    banco.rpc.mockReset();
+  });
+
+  it("guarda no aparelho sem consultar nem gravar no banco", () => {
+    expect(cadastrarNesteAparelho({ nome: " Bia Souza ", celular: "(11) 92222-0000", cpf: "529.982.247-25", email: "b@x.com" })).toBeNull();
+    expect(banco.rpc).not.toHaveBeenCalled();
+    expect(lerEntrada()).toMatchObject({ nome: "Bia Souza", cadastroLocal: true, pedidos: [] });
+    expect(cpfDaEntrada()).toBe("529.982.247-25");
+    expect(localStorage.getItem("vellutato.entrada")).not.toContain("52998224725");
   });
 });
