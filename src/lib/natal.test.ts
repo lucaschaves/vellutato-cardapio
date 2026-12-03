@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   agruparPorCategoria,
+  alternarAdicionalNatal,
   destinoProdutoEvento,
+  erroAdicionaisNatal,
+  mapProdutoNatal,
   encomendasEncerradas,
   limiteRetiradaNatal,
   mensagemErroNatal,
@@ -166,10 +169,11 @@ describe("natalVisivel", () => {
 });
 
 describe("destinoProdutoEvento", () => {
-  it("produto de Natal vai para /natal", () => {
-    expect(destinoProdutoEvento({ canal_evento: true, colecao_evento: "natal" })).toBe("/natal");
+  it("produto de Natal vai para a página própria do produto", () => {
+    expect(destinoProdutoEvento({ id: "p1", canal_evento: true, colecao_evento: "natal" })).toBe("/natal/item/p1");
     // mesmo se alguém desligar o canal no admin, Natal só pela página de Natal
-    expect(destinoProdutoEvento({ canal_evento: false, colecao_evento: "natal" })).toBe("/natal");
+    expect(destinoProdutoEvento({ id: "p1", canal_evento: false, colecao_evento: "natal" })).toBe("/natal/item/p1");
+    expect(destinoProdutoEvento({ canal_evento: true, colecao_evento: "natal" })).toBe("/natal");
   });
 
   it("caixa de evento vai para /eventos", () => {
@@ -201,5 +205,38 @@ describe("chamadaPrazoNatal", () => {
   it("não inventa urgência sem data ou depois do fim", () => {
     expect(chamadaPrazoNatal(new Date("2026-12-03T10:00:00-03:00"), null)).toBeNull();
     expect(chamadaPrazoNatal(new Date("2026-12-21T10:00:00-03:00"), fim)).toBeNull();
+  });
+});
+
+describe("recheios do produto de Natal", () => {
+  it("marca e desmarca sem limite", () => {
+    expect(alternarAdicionalNatal([], "a", null)).toEqual(["a"]);
+    expect(alternarAdicionalNatal(["a"], "b", null)).toEqual(["a", "b"]);
+    expect(alternarAdicionalNatal(["a", "b"], "a", null)).toEqual(["b"]);
+  });
+  it("com máximo 1 troca a escolha; com máximo cheio não adiciona", () => {
+    expect(alternarAdicionalNatal(["a"], "b", 1)).toEqual(["b"]);
+    expect(alternarAdicionalNatal(["a", "b"], "c", 2)).toEqual(["a", "b"]);
+  });
+  it("exige recheio só quando o produto é obrigatório e tem opções", () => {
+    const opcoes = [{ id: "a", nome: "A", preco: 4 }];
+    expect(erroAdicionaisNatal({ adicional_obrigatorio: true, adicionais: opcoes }, [])).toMatch(/pelo menos/);
+    expect(erroAdicionaisNatal({ adicional_obrigatorio: true, adicionais: [] }, [])).toBeNull();
+    expect(erroAdicionaisNatal({ adicional_obrigatorio: false, adicionais: opcoes }, [])).toBeNull();
+    expect(erroAdicionaisNatal({ adicional_maximo: 1, adicionais: opcoes }, ["a", "b"])).toMatch(/no máximo 1/);
+  });
+});
+
+describe("mapProdutoNatal", () => {
+  it("converte a linha do banco e esconde recheio indisponível", () => {
+    const p = mapProdutoNatal({
+      id: "p1", nome: "Cookie", preco: "16", natal_categoria_id: "c1", adicional_maximo: 1,
+      produto_adicionais: [
+        { adicionais: { id: "a", nome: "Nutella", preco: "4", disponivel: true } },
+        { adicionais: { id: "b", nome: "Bueno", preco: 3, disponivel: false } },
+      ],
+    });
+    expect(p).toMatchObject({ id: "p1", preco: 16, categoria_id: "c1", adicional_maximo: 1, adicional_obrigatorio: false });
+    expect(p.adicionais).toEqual([{ id: "a", nome: "Nutella", preco: 4 }]);
   });
 });

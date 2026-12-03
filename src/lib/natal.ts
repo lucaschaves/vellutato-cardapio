@@ -1,3 +1,4 @@
+import { maxAdicionaisProduto } from "./adicionaisProduto";
 import { hojeLoja, somarDiasIso } from "./eventos";
 
 export type HorarioLoja = {
@@ -17,6 +18,8 @@ export type ProdutoNatal = {
   medida_unidade: string | null;
   categoria_id: string | null;
   adicionais: { id: string; nome: string; preco: number }[];
+  adicional_obrigatorio?: boolean;
+  adicional_maximo?: number | null;
 };
 
 export type CategoriaNatal = { id: string; nome: string; ordem: number };
@@ -112,10 +115,13 @@ export function natalVisivel(
  * prazo nem a data limite). Devolve a página certa, ou null para produto comum.
  */
 export function destinoProdutoEvento(produto: {
+  id?: string | null;
   canal_evento?: boolean | null;
   colecao_evento?: string | null;
-}): "/natal" | "/eventos" | null {
-  if (produto.colecao_evento === "natal") return "/natal";
+}): string | null {
+  if (produto.colecao_evento === "natal") {
+    return produto.id ? `/natal/item/${produto.id}` : "/natal";
+  }
   return produto.canal_evento ? "/eventos" : null;
 }
 
@@ -128,4 +134,54 @@ export function chamadaPrazoNatal(agora: Date, encerraEm: string | null): string
   if (dias <= 0) return "Hoje é o último dia para encomendar";
   if (dias === 1) return "Encomendas terminam amanhã";
   return `Faltam ${dias} dias para encomendar`;
+}
+
+/** Colunas do produto de Natal, usadas na lista e na página do produto. */
+export const COLUNAS_PRODUTO_NATAL =
+  "id, nome, descricao, imagem_url, preco, medida_valor, medida_unidade, natal_categoria_id, adicional_obrigatorio, adicional_maximo, produto_adicionais ( adicionais ( id, nome, preco, disponivel ) )";
+
+export function mapProdutoNatal(row: Record<string, unknown>): ProdutoNatal {
+  const rel = (row.produto_adicionais as { adicionais: unknown }[] | null) ?? [];
+  const adicionais = rel
+    .map((r) => r.adicionais as Record<string, unknown> | null)
+    .filter((a): a is Record<string, unknown> => Boolean(a) && a?.disponivel !== false)
+    .map((a) => ({ id: String(a.id), nome: String(a.nome ?? "").trim(), preco: Number(a.preco) || 0 }));
+  return {
+    id: String(row.id),
+    nome: String(row.nome ?? ""),
+    descricao: row.descricao ? String(row.descricao) : null,
+    imagem_url: row.imagem_url ? String(row.imagem_url) : null,
+    preco: Number(row.preco) || 0,
+    medida_valor: row.medida_valor == null ? null : Number(row.medida_valor),
+    medida_unidade: row.medida_unidade ? String(row.medida_unidade) : null,
+    categoria_id: row.natal_categoria_id ? String(row.natal_categoria_id) : null,
+    adicionais,
+    adicional_obrigatorio: Boolean(row.adicional_obrigatorio),
+    adicional_maximo: row.adicional_maximo == null ? null : Number(row.adicional_maximo),
+  };
+}
+
+/** Toque num recheio: respeita o máximo do produto (com máximo 1, troca a escolha). */
+export function alternarAdicionalNatal(
+  marcados: string[],
+  id: string,
+  maximo: number | null | undefined,
+): string[] {
+  if (marcados.includes(id)) return marcados.filter((x) => x !== id);
+  const max = maxAdicionaisProduto(maximo);
+  if (max === 1) return [id];
+  if (max != null && marcados.length >= max) return marcados;
+  return [...marcados, id];
+}
+
+export function erroAdicionaisNatal(
+  produto: Pick<ProdutoNatal, "adicionais" | "adicional_obrigatorio" | "adicional_maximo">,
+  marcados: string[],
+): string | null {
+  if (produto.adicional_obrigatorio && produto.adicionais.length > 0 && marcados.length === 0) {
+    return "Escolha pelo menos um recheio para continuar.";
+  }
+  const max = maxAdicionaisProduto(produto.adicional_maximo);
+  if (max != null && marcados.length > max) return `Escolha no máximo ${max} recheio(s).`;
+  return null;
 }

@@ -1,4 +1,4 @@
-import { Gift, Minus, Plus, TreePine } from "lucide-react";
+import { Gift, Minus, Plus, Trash2, TreePine } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
@@ -6,6 +6,8 @@ import { TagMedidaProduto } from "../../components/TagMedidaProduto";
 import { Button } from "../../components/ui/button";
 import {
   agruparPorCategoria,
+  COLUNAS_PRODUTO_NATAL,
+  mapProdutoNatal,
   encomendasEncerradas,
   proximaRetiradaNatal,
   type CategoriaNatal,
@@ -66,29 +68,6 @@ function formatarDataIso(iso: string) {
   return iso.split("-").reverse().join("/");
 }
 
-function mapProduto(row: Record<string, unknown>): ProdutoNatal {
-  const rel = (row.produto_adicionais as { adicionais: unknown }[] | null) ?? [];
-  const adicionais = rel
-    .map((r) => r.adicionais as Record<string, unknown> | null)
-    .filter((a): a is Record<string, unknown> => Boolean(a) && a?.disponivel !== false)
-    .map((a) => ({
-      id: String(a.id),
-      nome: String(a.nome ?? ""),
-      preco: Number(a.preco) || 0,
-    }));
-  return {
-    id: String(row.id),
-    nome: String(row.nome ?? ""),
-    descricao: row.descricao ? String(row.descricao) : null,
-    imagem_url: row.imagem_url ? String(row.imagem_url) : null,
-    preco: Number(row.preco) || 0,
-    medida_valor: row.medida_valor == null ? null : Number(row.medida_valor),
-    medida_unidade: row.medida_unidade ? String(row.medida_unidade) : null,
-    categoria_id: row.natal_categoria_id ? String(row.natal_categoria_id) : null,
-    adicionais,
-  };
-}
-
 export function DeliveryNatal() {
   const [produtos, setProdutos] = useState<ProdutoNatal[]>([]);
   const [categorias, setCategorias] = useState<CategoriaNatal[]>([]);
@@ -99,6 +78,8 @@ export function DeliveryNatal() {
   const [erroHorarios, setErroHorarios] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const itens = useNatalCartStore((s) => s.itens);
+  const alterarQuantidade = useNatalCartStore((s) => s.alterarQuantidade);
+  const remover = useNatalCartStore((s) => s.remover);
 
   useEffect(() => {
     void (async () => {
@@ -107,9 +88,7 @@ export function DeliveryNatal() {
         const [prodRes, catRes, cfgRes, horRes] = await Promise.all([
           supabase
             .from("produtos")
-            .select(
-              "id, nome, descricao, imagem_url, preco, medida_valor, medida_unidade, natal_categoria_id, produto_adicionais ( adicionais ( id, nome, preco, disponivel ) )",
-            )
+            .select(COLUNAS_PRODUTO_NATAL)
             .eq("colecao_evento", "natal")
             .eq("ativo", true)
             .order("ordem")
@@ -130,7 +109,7 @@ export function DeliveryNatal() {
         setErroHorarios(Boolean(horRes.error));
         setProdutos(
           ((prodRes.data || []) as unknown as Record<string, unknown>[]).map(
-            mapProduto,
+            mapProdutoNatal,
           ),
         );
         setCategorias((catRes.data || []) as CategoriaNatal[]);
@@ -278,6 +257,55 @@ export function DeliveryNatal() {
         ))}
 
       {!encerrado && itens.length > 0 && (
+        <section className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
+          <h2 className="font-bold">Sua encomenda</h2>
+          {itens.map((item) => (
+            <div key={item.idUnico} className="flex items-start justify-between gap-3 text-sm">
+              <div className="min-w-0">
+                <p className="font-semibold">{item.nome}</p>
+                {(item.adicionais.length > 0 || item.observacao) && (
+                  <p className="text-xs text-zinc-500">
+                    {[item.adicionais.map((a) => a.nome).join(", "), item.observacao]
+                      .filter(Boolean)
+                      .join(". ")}
+                  </p>
+                )}
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  aria-label={`Diminuir ${item.nome}`}
+                  className="p-2 disabled:opacity-40"
+                  disabled={item.quantidade <= 1}
+                  onClick={() => alterarQuantidade(item.idUnico, item.quantidade - 1)}
+                >
+                  <Minus size={14} />
+                </button>
+                <span className="w-6 text-center font-bold tabular-nums">{item.quantidade}</span>
+                <button
+                  type="button"
+                  aria-label={`Aumentar ${item.nome}`}
+                  className="p-2 disabled:opacity-40"
+                  disabled={item.quantidade >= QTD_MAXIMA}
+                  onClick={() => alterarQuantidade(item.idUnico, item.quantidade + 1)}
+                >
+                  <Plus size={14} />
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Remover ${item.nome}`}
+                  className="p-2 text-zinc-400"
+                  onClick={() => remover(item.idUnico)}
+                >
+                  <Trash2 size={16} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {!encerrado && itens.length > 0 && (
         <div className="fixed bottom-0 inset-x-0 z-30 p-3 bg-white/95 border-t border-red-200 backdrop-blur">
           <div className="mx-auto max-w-2xl flex items-center gap-3">
             <div className="text-sm leading-tight">
@@ -304,126 +332,33 @@ export function DeliveryNatal() {
 }
 
 function CartaoProdutoNatal({ produto: p }: { produto: ProdutoNatal }) {
-  const adicionar = useNatalCartStore((s) => s.adicionar);
-  const [qtd, setQtd] = useState(1);
-  const [marcados, setMarcados] = useState<string[]>([]);
-  const [obs, setObs] = useState("");
-
-  const extras = p.adicionais.filter((a) => marcados.includes(a.id));
-  const unitario = p.preco + extras.reduce((s, a) => s + a.preco, 0);
-
-  const confirmar = () => {
-    adicionar({
-      produtoId: p.id,
-      nome: p.nome,
-      preco: p.preco,
-      quantidade: qtd,
-      adicionais: extras,
-      observacao: obs.trim(),
-    });
-    toast.success("Adicionado à encomenda");
-    setQtd(1);
-    setMarcados([]);
-    setObs("");
-  };
-
   return (
-    <div className="bg-white rounded-2xl border border-zinc-200 overflow-hidden p-3 space-y-3">
-      <div className="flex gap-3">
+    <Link
+      to={urlDelivery(`/natal/item/${p.id}`)}
+      className="flex gap-3 w-full bg-white rounded-2xl border border-zinc-200 p-3 text-left transition hover:border-red-300 active:scale-[0.99]"
+    >
+      <div className="relative h-28 w-28 shrink-0 rounded-xl overflow-hidden bg-red-50">
         {p.imagem_url ? (
-          <img
-            src={p.imagem_url}
-            alt=""
-            className="w-24 h-24 rounded-xl object-cover shrink-0"
-          />
+          <img src={p.imagem_url} alt="" className="h-full w-full object-cover" />
         ) : (
-          <div className="w-24 h-24 rounded-xl bg-red-50 shrink-0" />
+          <div className="h-full w-full flex items-center justify-center text-red-200">
+            <Gift size={28} />
+          </div>
         )}
-        <div className="min-w-0">
-          <p className="font-bold leading-tight">{p.nome}</p>
-          <TagMedidaProduto
-            valor={p.medida_valor}
-            unidade={p.medida_unidade}
-            tamanho="sm"
-            className="mt-1"
-          />
-          {p.descricao && (
-            <p className="text-xs text-zinc-500 mt-1 line-clamp-3">
-              {p.descricao}
-            </p>
-          )}
-          <p className="text-sm font-black text-red-700 mt-2">
-            {moeda(p.preco)}
-          </p>
-        </div>
       </div>
-
-      {p.adicionais.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {p.adicionais.map((a) => {
-            const on = marcados.includes(a.id);
-            return (
-              <button
-                key={a.id}
-                type="button"
-                aria-pressed={on}
-                onClick={() =>
-                  setMarcados((atual) =>
-                    on ? atual.filter((x) => x !== a.id) : [...atual, a.id],
-                  )
-                }
-                className={`px-3 py-1.5 rounded-full text-xs border ${
-                  on
-                    ? "bg-emerald-700 text-white border-emerald-700"
-                    : "bg-white border-zinc-200"
-                }`}
-              >
-                {a.nome}
-                {a.preco > 0 ? ` +${moeda(a.preco)}` : ""}
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      <div className="flex items-center gap-2">
-        <div className="flex items-center rounded-full border border-zinc-200">
-          <button
-            type="button"
-            aria-label="Diminuir quantidade"
-            className="p-2 disabled:opacity-40"
-            disabled={qtd <= 1}
-            onClick={() => setQtd((q) => Math.max(1, q - 1))}
-          >
-            <Minus size={16} />
-          </button>
-          <span className="w-8 text-center text-sm font-bold tabular-nums">
-            {qtd}
-          </span>
-          <button
-            type="button"
-            aria-label="Aumentar quantidade"
-            className="p-2"
-            disabled={qtd >= QTD_MAXIMA}
-            onClick={() => setQtd((q) => Math.min(QTD_MAXIMA, q + 1))}
-          >
-            <Plus size={16} />
-          </button>
-        </div>
-        <Button
-          className="flex-1 bg-red-700 hover:bg-red-800 text-white"
-          onClick={confirmar}
-        >
-          Adicionar · {moeda(unitario * qtd)}
-        </Button>
+      <div className="flex-1 min-w-0 flex flex-col">
+        <h3 className="font-bold leading-snug text-sm">{p.nome}</h3>
+        <TagMedidaProduto
+          valor={p.medida_valor}
+          unidade={p.medida_unidade}
+          tamanho="sm"
+          className="mt-1 self-start"
+        />
+        {p.descricao && (
+          <p className="text-xs text-zinc-500 mt-0.5 line-clamp-2">{p.descricao}</p>
+        )}
+        <p className="mt-auto pt-2 font-black text-red-700">{moeda(p.preco)}</p>
       </div>
-      <input
-        type="text"
-        value={obs}
-        onChange={(e) => setObs(e.target.value)}
-        placeholder="Observação (opcional)"
-        className="w-full rounded-xl border border-zinc-200 px-3 py-1.5 text-xs"
-      />
-    </div>
+    </Link>
   );
 }
