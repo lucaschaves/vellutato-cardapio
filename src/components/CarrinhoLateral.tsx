@@ -568,7 +568,7 @@ export function CarrinhoLateral({
         <div className="flex justify-between text-green-600 font-bold text-sm">
           <span>
             {escolhaDesconto.origem === "black_friday"
-              ? "Black Friday (50% no mais barato)"
+              ? "Dia Mundial do Cookie (50% no mais barato)"
               : cuponsAplicados.length > 1
                 ? `Cupom (${cuponsAplicados.map((c) => c.codigo).join(" + ")})`
                 : `Cupom ${cuponsAplicados[0]?.codigo ?? ""}`}
@@ -578,12 +578,12 @@ export function CarrinhoLateral({
       )}
       {escolhaDesconto.origem === "black_friday" && descontoCupom > 0 && (
         <p className="text-[11px] text-zinc-500">
-          O cupom ficou de fora: a Black Friday é maior e os dois não somam.
+          O cupom ficou de fora: o desconto do Dia do Cookie é maior e os dois não somam.
         </p>
       )}
       {escolhaDesconto.origem === "cupom" && infoBlackFriday.valor > 0 && (
         <p className="text-[11px] text-zinc-500">
-          A Black Friday ficou de fora: o cupom é maior e os dois não somam.
+          O desconto do Dia do Cookie ficou de fora: o cupom é maior e os dois não somam.
         </p>
       )}
 
