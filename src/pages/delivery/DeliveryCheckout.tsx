@@ -241,7 +241,7 @@ export function DeliveryCheckout() {
   const desconto = escolhaDesconto.valor;
   const rotuloDesconto =
     escolhaDesconto.origem === "black_friday"
-      ? "Black Friday (50% no mais barato)"
+      ? "Dia Mundial do Cookie (50% no mais barato)"
       : "Desconto (produtos)";
 
   useRevalidarCupomCarrinho(guestTelefone, guestNome, true);
@@ -1766,7 +1766,7 @@ export function DeliveryCheckout() {
             )}
             <p className="text-[11px] text-zinc-400">
               Por padrão vale 1 cupom por pedido. Só combina se o cupom for
-              marcado como acumulativo. Com a Black Friday, fica o maior
+              marcado como acumulativo. No Dia do Cookie, fica o maior
               desconto — os dois não somam.
             </p>
           </section>
