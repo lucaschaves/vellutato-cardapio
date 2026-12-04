@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useBlackFriday } from "../hooks/useBlackFriday";
+import { ArteDiaDoCookie } from "./ArteDiaDoCookie";
 import { cn } from "../lib/utils";
 
 const BANNER_KEY = "vellutato.banner-black-friday";
@@ -30,12 +31,8 @@ export function FaixaBlackFriday({ className }: { className?: string }) {
   if (!pronto || !vigente) return null;
 
   return (
-    <figure className={cn("overflow-hidden bg-black text-white", className)}>
-      <img
-        src="/black-friday-faixa.png"
-        alt=""
-        className="w-full max-h-44 object-cover object-center sm:max-h-56"
-      />
+    <figure className={cn("overflow-hidden bg-[#3a0f18] text-[#fff6e5]", className)}>
+      <ArteDiaDoCookie variante="faixa" />
       <figcaption className="px-4 py-3 text-center text-sm font-semibold leading-snug">
         50% em uma unidade do cookie, cookie salgado ou brownie mais barato.
         Bebidas e combos não entram na conta.
@@ -72,14 +69,10 @@ export function BannerBlackFriday() {
       <div
         role="dialog"
         aria-labelledby="banner-black-friday-titulo"
-        className="w-full max-w-md overflow-hidden rounded-3xl bg-black text-white shadow-2xl ring-4 ring-red-600"
+        className="w-full max-w-md max-h-full overflow-y-auto rounded-3xl bg-[#3a0f18] text-[#fff6e5] shadow-2xl ring-4 ring-[#e7c36a]"
       >
-        <div className="relative bg-black">
-          <img
-            src="/black-friday.png"
-            alt=""
-            className="h-56 w-full object-contain sm:h-64"
-          />
+        <div className="relative">
+          <ArteDiaDoCookie variante="abertura" />
           <button
             type="button"
             onClick={fechar}
@@ -96,14 +89,14 @@ export function BannerBlackFriday() {
           >
             50% no cookie ou brownie mais barato
           </h2>
-          <p className="text-base text-zinc-300">
+          <p className="text-base text-[#fff6e5]/85">
             Bebidas e combos não entram na conta. Uma unidade. Não soma com
             cupom.
           </p>
           <button
             type="button"
             onClick={fechar}
-            className="w-full h-12 rounded-xl bg-red-600 text-base font-black text-white hover:bg-red-500"
+            className="w-full h-12 rounded-xl bg-[#f1d488] text-base font-black text-[#3a0f18] hover:bg-[#f8e2a3]"
           >
             Ver cardápio
           </button>
