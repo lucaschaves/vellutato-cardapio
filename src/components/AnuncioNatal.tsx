@@ -38,7 +38,7 @@ export function AnuncioNatal() {
 
   return (
     <Link
-      to={urlDelivery(`/natal/item/${produto.id}`)}
+      to={urlDelivery("/natal")}
       aria-label={`Encomenda de Natal: ${produto.nome}. Ver no cardápio de Natal`}
       className="group relative block overflow-hidden rounded-2xl border-2 border-dashed border-[#e7c36a] bg-[#5a1724] p-3 text-[#fff6e5] shadow-md focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#2f6b4f]"
     >

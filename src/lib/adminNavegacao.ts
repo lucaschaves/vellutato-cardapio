@@ -148,6 +148,7 @@ export const SECOES_NAVEGACAO_ADMIN: readonly SecaoNavAdmin[] = [
     itens: [
       { to: "/admin/pedidos", rotulo: "KDS / Fila", icone: LayoutGrid },
       { to: "/admin/novo-pedido", rotulo: "Novo pedido", icone: PlusCircle },
+      { to: "/admin/natal/pedido", rotulo: "Pedido de Natal", icone: Gift },
       { to: "/admin/historico", rotulo: "Histórico", icone: History },
       { to: "/admin/caixa", rotulo: "Caixa", icone: Calculator },
       { to: "/admin/funcionamento", rotulo: "Funcionamento", icone: Clock },
