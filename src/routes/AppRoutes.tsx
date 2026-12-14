@@ -27,6 +27,7 @@ import { GerenciamentoDespesas } from "@/pages/admin/GerenciamentoDespesas";
 import { GerenciamentoErrosCliente } from "@/pages/admin/GerenciamentoErrosCliente";
 import { GerenciamentoFuncionamento } from "@/pages/admin/GerenciamentoFuncionamento";
 import { GerenciamentoNatal } from "@/pages/admin/GerenciamentoNatal";
+import { AdminPedidoNatal } from "@/pages/admin/AdminPedidoNatal";
 import { GerenciamentoIfood } from "@/pages/admin/GerenciamentoIfood";
 import { GerenciamentoImpressao } from "@/pages/admin/GerenciamentoImpressao";
 import { GerenciamentoIntegracoes } from "@/pages/admin/GerenciamentoIntegracoes";
@@ -193,6 +194,7 @@ const router = createBrowserRouter([
       { path: "/admin/catalogo", element: <GerenciamentoCatalogo /> },
       { path: "/admin/categorias", element: <GerenciamentoCategorias /> },
       { path: "/admin/natal", element: <GerenciamentoNatal /> },
+      { path: "/admin/natal/pedido", element: <AdminPedidoNatal /> },
       { path: "/admin/mesas", element: <GerenciamentoMesas /> },
       { path: "/admin/estoque", element: <GerenciamentoEstoque /> },
       { path: "/admin/encomenda", element: <GerenciamentoEncomenda /> },
