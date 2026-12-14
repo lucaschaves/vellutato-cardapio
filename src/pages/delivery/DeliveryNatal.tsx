@@ -14,6 +14,7 @@ import {
   type HorarioLoja,
   type ProdutoNatal,
 } from "../../lib/natal";
+import { buscarDatasFechadas } from "../../lib/datasFechadas";
 import { supabase } from "../../lib/supabase";
 import { urlDelivery } from "../../lib/urlDelivery";
 import {
@@ -76,6 +77,11 @@ export function DeliveryNatal() {
   const [carregando, setCarregando] = useState(true);
   const [erroCarga, setErroCarga] = useState(false);
   const [erroHorarios, setErroHorarios] = useState(false);
+  const [fechadas, setFechadas] = useState<string[]>([]);
+
+  useEffect(() => {
+    void buscarDatasFechadas().then(setFechadas);
+  }, []);
   const [tentativa, setTentativa] = useState(0);
   const itens = useNatalCartStore((s) => s.itens);
   const alterarQuantidade = useNatalCartStore((s) => s.alterarQuantidade);
@@ -96,7 +102,7 @@ export function DeliveryNatal() {
           supabase.from("natal_categorias").select("id, nome, ordem"),
           supabase
             .from("natal_config")
-            .select("ativo, encerra_em, retirada_ate, dias_uteis_prazo")
+            .select("*")
             .limit(1)
             .maybeSingle(),
           supabase
@@ -134,9 +140,9 @@ export function DeliveryNatal() {
   const retirada = useMemo(
     () =>
       config
-        ? proximaRetiradaNatal(new Date(), horarios, config.dias_uteis_prazo)
+        ? proximaRetiradaNatal(new Date(), horarios, config.dias_uteis_prazo, fechadas)
         : null,
-    [config, horarios],
+    [config, horarios, fechadas],
   );
 
   const grupos = useMemo(() => {

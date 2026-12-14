@@ -16,6 +16,7 @@ import {
   proximaRetiradaNatal,
   type HorarioLoja,
 } from "../../lib/natal";
+import { buscarDatasFechadas } from "../../lib/datasFechadas";
 import { mensagemNomeIncompleto } from "../../lib/nomePessoa";
 import { supabase } from "../../lib/supabase";
 import { formatarTelefoneBr, telefoneDigitosCompleto } from "../../lib/telefone";
@@ -32,6 +33,7 @@ type ConfigNatal = {
   ativo: boolean;
   encerra_em: string | null;
   retirada_ate: string | null;
+  limites_dia?: Record<string, string> | null;
   dias_uteis_prazo: number;
 };
 
@@ -60,6 +62,11 @@ export function DeliveryNatalCheckout() {
   const remover = useNatalCartStore((s) => s.remover);
   const [config, setConfig] = useState<ConfigNatal | null>(null);
   const [horarios, setHorarios] = useState<HorarioLoja[]>([]);
+  const [fechadas, setFechadas] = useState<string[]>([]);
+
+  useEffect(() => {
+    void buscarDatasFechadas().then(setFechadas);
+  }, []);
   const [carregando, setCarregando] = useState(true);
   const [erroCarga, setErroCarga] = useState(false);
   const [tentativa, setTentativa] = useState(0);
@@ -81,7 +88,7 @@ export function DeliveryNatalCheckout() {
         const [cfgRes, horRes] = await Promise.all([
           supabase
             .from("natal_config")
-            .select("ativo, encerra_em, retirada_ate, dias_uteis_prazo")
+            .select("*")
             .limit(1)
             .maybeSingle(),
           supabase.from("loja_horarios").select("dia_semana, aberto, abre, fecha"),
@@ -113,9 +120,9 @@ export function DeliveryNatalCheckout() {
   const minData = useMemo(
     () =>
       config
-        ? proximaRetiradaNatal(new Date(), horarios, config.dias_uteis_prazo)
+        ? proximaRetiradaNatal(new Date(), horarios, config.dias_uteis_prazo, fechadas)
         : null,
-    [config, horarios],
+    [config, horarios, fechadas],
   );
   const maxData = config?.retirada_ate ? hojeLoja(new Date(config.retirada_ate)) : null;
   const semDataDisponivel = !carregando && !erroCarga && !encerrado && !minData;
@@ -125,7 +132,9 @@ export function DeliveryNatalCheckout() {
       ? "Essa data é antes do prazo mínimo."
       : data && maxData && data > maxData
         ? "Essa data é depois do fim das retiradas de Natal."
-        : null;
+        : fechadas.includes(data)
+          ? "A loja estará fechada neste dia. Escolha outra data."
+          : null;
   const dataOk = Boolean(data && minData && config && !avisoData);
   const opcoesHora = dataOk ? opcoesApi : [];
   const avisoHora = avisoData ?? (dataOk ? avisoHoraApi : null);
@@ -142,6 +151,8 @@ export function DeliveryNatalCheckout() {
           opcoes = opcoes.filter((o) => o <= limite);
         }
       }
+      const limiteDoDia = config.limites_dia?.[data];
+      if (limiteDoDia) opcoes = opcoes.filter((o) => o <= limiteDoDia);
       setOpcoesHora(opcoes);
       setAvisoHora(
         opcoes.length === 0 && !r.aviso

@@ -12,6 +12,7 @@ interface ConfigNatal {
   ativo: boolean;
   encerra_em: string | null;
   retirada_ate: string;
+  anuncio_produto_id?: string | null;
   dias_uteis_prazo: number;
 }
 
@@ -41,6 +42,8 @@ export function GerenciamentoNatal() {
   const [config, setConfig] = useState<ConfigNatal | null>(null);
   const [ativo, setAtivo] = useState(false);
   const [encerraEm, setEncerraEm] = useState("");
+  const [anuncioId, setAnuncioId] = useState("");
+  const [produtosNatal, setProdutosNatal] = useState<{ id: string; nome: string }[]>([]);
   const [salvandoConfig, setSalvandoConfig] = useState(false);
 
   const [categorias, setCategorias] = useState<CategoriaNatal[]>([]);
@@ -55,16 +58,23 @@ export function GerenciamentoNatal() {
 
   const carregar = useCallback(async () => {
     try {
-      const [cfgRes, catRes] = await Promise.all([
+      const [cfgRes, catRes, prodRes] = await Promise.all([
         supabase
           .from("natal_config")
-          .select("ativo, encerra_em, retirada_ate, dias_uteis_prazo")
+          .select("*")
           .maybeSingle(),
         supabase
           .from("natal_categorias")
           .select("id, nome, ordem")
           .order("ordem", { ascending: true }),
+        supabase
+          .from("produtos")
+          .select("id, nome")
+          .eq("colecao_evento", "natal")
+          .eq("ativo", true)
+          .order("nome"),
       ]);
+      if (prodRes.error) throw new Error(prodRes.error.message);
       if (cfgRes.error) throw new Error(cfgRes.error.message);
       if (catRes.error) throw new Error(catRes.error.message);
       if (!cfgRes.data) {
@@ -74,6 +84,8 @@ export function GerenciamentoNatal() {
       setAtivo(cfgRes.data.ativo);
       setEncerraEm(isoParaInputSp(cfgRes.data.encerra_em));
       setCategorias(catRes.data ?? []);
+      setProdutosNatal(prodRes.data ?? []);
+      setAnuncioId(cfgRes.data.anuncio_produto_id ?? "");
       setEdicoes({});
       setErroCarga(null);
     } catch (erro: unknown) {
@@ -98,7 +110,7 @@ export function GerenciamentoNatal() {
       setSalvandoConfig(true);
       const { error } = await supabase
         .from("natal_config")
-        .update({ ativo, encerra_em: inputSpParaIso(encerraEm) })
+        .update({ ativo, encerra_em: inputSpParaIso(encerraEm), anuncio_produto_id: anuncioId || null })
         .eq("id", true);
       if (error) throw new Error(error.message);
       toast.success("Configuração do Natal salva!");
@@ -271,6 +283,25 @@ export function GerenciamentoNatal() {
               Deixe vazio para não encerrar antes: sem data, as encomendas
               ficam abertas até o fim da retirada (
               {formatarDataHora(config.retirada_ate)}).
+            </span>
+          </label>
+
+          <label className="block text-sm font-medium">
+            Produto anunciado no cardápio do delivery
+            <select
+              className="mt-1 block h-10 w-full max-w-xs rounded-md border border-zinc-200 bg-white px-3 text-sm"
+              value={anuncioId}
+              onChange={(e) => setAnuncioId(e.target.value)}
+            >
+              <option value="">Sem anúncio</option>
+              {produtosNatal.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.nome}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs font-normal text-gray-500">
+              Aparece depois do 6º produto, marcado como encomenda de Natal.
             </span>
           </label>
 

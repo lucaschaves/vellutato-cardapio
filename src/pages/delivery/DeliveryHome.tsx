@@ -1,9 +1,10 @@
 import { Bike, Clock, MapPin, Search, Sparkles, Tag } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { FaixaBlackFriday } from "../../components/BannerBlackFriday";
 import { CardNatal } from "../../components/CardNatal";
+import { AnuncioNatal } from "../../components/AnuncioNatal";
 import { TagMedidaProduto } from "../../components/TagMedidaProduto";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -743,7 +744,12 @@ export function DeliveryHome() {
       )}
 
       <div className="space-y-8">
-        {secoes.map(({ categoria, produtos: itens, destaque }) => (
+        {secoes.map(({ categoria, produtos: itens, destaque }, indiceSecao) => {
+          const antes = secoes.slice(0, indiceSecao).reduce((n, s) => n + s.produtos.length, 0);
+          const total = secoes.reduce((n, s) => n + s.produtos.length, 0);
+          // o anúncio entra uma única vez, depois do 6º card (ou do último, se houver menos)
+          const posicaoAnuncio = Math.min(6, total) - antes - 1;
+          return (
           <section
             key={categoria.id}
             id={`cat-${categoria.id}`}
@@ -763,17 +769,20 @@ export function DeliveryHome() {
               )}
             </div>
             <div className="grid grid-cols-1 gap-3">
-              {itens.map((p) => (
-                <CardProduto
-                  key={`${destaque ? "d" : "n"}-${p.id}`}
-                  produto={p}
-                  variante={destaque ? "destaque" : "normal"}
-                  onClick={() => navigate(`/item/${p.id}`)}
-                />
+              {itens.map((p, i) => (
+                <Fragment key={`${destaque ? "d" : "n"}-${p.id}`}>
+                  <CardProduto
+                    produto={p}
+                    variante={destaque ? "destaque" : "normal"}
+                    onClick={() => navigate(`/item/${p.id}`)}
+                  />
+                  {i === posicaoAnuncio && <AnuncioNatal />}
+                </Fragment>
               ))}
             </div>
           </section>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

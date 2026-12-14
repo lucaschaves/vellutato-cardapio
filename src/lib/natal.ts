@@ -37,6 +37,7 @@ export function proximaRetiradaNatal(
   agora: Date,
   horarios: HorarioLoja[],
   diasPrazo = 2,
+  fechadas: string[] = [],
 ): string | null {
   const abertos = new Set(
     horarios.filter((h) => h.aberto).map((h) => h.dia_semana),
@@ -45,7 +46,7 @@ export function proximaRetiradaNatal(
   let contados = 0;
   for (let i = 0; i < 60; i++) {
     data = somarDiasIso(data, 1);
-    if (abertos.has(diaSemanaIso(data))) {
+    if (abertos.has(diaSemanaIso(data)) && !fechadas.includes(data)) {
       contados++;
       if (contados >= diasPrazo) return data;
     }
