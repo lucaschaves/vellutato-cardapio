@@ -6,6 +6,7 @@ export type NatalConfigPublica = {
   ativo: boolean;
   encerra_em: string | null;
   retirada_ate: string | null;
+  anuncio_produto_id?: string | null;
 };
 
 /** Config da campanha de Natal. `pronto` só depois da carga (sucesso ou erro). */
@@ -17,7 +18,7 @@ export function useNatalConfig() {
     let ativo = true;
     void supabase
       .from("natal_config")
-      .select("ativo, encerra_em, retirada_ate")
+      .select("*")
       .limit(1)
       .maybeSingle()
       .then(({ data, error }) => {

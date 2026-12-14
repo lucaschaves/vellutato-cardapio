@@ -113,10 +113,10 @@ export function CardNatal() {
               Natal Vellutato
             </p>
             <p className="font-marca mt-2 text-[1.3rem] font-bold text-balance leading-[1.1] sm:text-3xl">
-              O presente que todo mundo quer abrir primeiro
+              Presenteie com Vellutato neste Natal
             </p>
             <p className="mt-1.5 text-[13px] leading-snug text-[#fff6e5]/85">
-              Cookietones, panelas de cookie e lembrancinhas feitas para a ceia.
+              Cookietones, panelas de cookie e lembrancinhas por encomenda.
             </p>
           </div>
 
@@ -149,7 +149,7 @@ export function CardNatal() {
 
         <span className="mt-3 flex min-h-12 items-center justify-center gap-2 rounded-2xl bg-[#f1d488] px-4 text-base font-extrabold text-[#43101b] shadow-md transition-colors group-hover:bg-[#f8e2a3]">
           <TreePine className="size-5" aria-hidden="true" />
-          Garantir meu Natal
+          Ver cardápio de Natal
         </span>
 
         {config?.retirada_ate && (

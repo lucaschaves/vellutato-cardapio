@@ -4,6 +4,7 @@ import {
   type LojaHorario,
   type StatusLoja,
 } from "./lojaStatus";
+import { buscarDatasFechadas } from "./datasFechadas";
 
 const TZ = "America/Sao_Paulo";
 
@@ -381,9 +382,10 @@ export async function listarDiasAgendamento(
   dias: DiaAgendavel[];
   motivoSemDias: string | null;
 }> {
-  const [status, horarios] = await Promise.all([
+  const [status, horarios, fechadas] = await Promise.all([
     buscarStatusLoja(),
     buscarHorariosLoja(),
+    buscarDatasFechadas(),
   ]);
   const preparo = Math.max(0, status?.tempo_preparo_min ?? 0);
   const atrasoAbertura = Math.max(
@@ -404,6 +406,7 @@ export async function listarDiasAgendamento(
   const dias: DiaAgendavel[] = [];
   for (let i = 0; i < 21 && dias.length < maxDias; i++) {
     const start = adicionarDiasSp(inicio.ano, inicio.mes, inicio.dia, i);
+    if (fechadas.includes(dataKeySp(start.ano, start.mes, start.dia))) continue;
     const horario = horarios.find((h) => h.dia_semana === start.dow) ?? null;
     const lim = limitesMinutosDia({
       horario,
@@ -474,10 +477,14 @@ export async function horariosRetiradaNoDia(
     return { opcoes: [], aviso: "Informe a data da retirada." };
   }
 
-  const [status, horarios] = await Promise.all([
+  const [status, horarios, fechadas] = await Promise.all([
     buscarStatusLoja(),
     buscarHorariosLoja(),
+    buscarDatasFechadas(),
   ]);
+  if (fechadas.includes(dataKey)) {
+    return { opcoes: [], aviso: "A loja estará fechada neste dia." };
+  }
   const p = partesAgoraSp(new Date(`${dataKey}T12:00:00-03:00`));
   const horario = horarios.find((h) => h.dia_semana === p.dow) ?? null;
   if (!horario?.aberto) {
