@@ -79,6 +79,8 @@ import {
 import { dataKeyDeIso, rotuloSlot } from "../../lib/lojaAgendamento";
 import type { StatusLoja } from "../../lib/lojaStatus";
 import { SeletorHorarioPedido } from "../../components/SeletorHorarioPedido";
+import { ConfirmarDadosPagamento } from "../../components/ConfirmarDadosPagamento";
+import { atualizarMeuCadastro } from "../../lib/deliveryCliente";
 import { mensagemToastCliente } from "../../lib/errosCliente";
 import { somarDeltasCombo, type EscolhaCombo } from "../../lib/combos";
 import {
@@ -228,6 +230,8 @@ export function DeliveryCheckout() {
   const [confirmarEncomendaAberto, setConfirmarEncomendaAberto] = useState(false);
   const [textoConfirmarEncomenda, setTextoConfirmarEncomenda] = useState("");
   const confirmarEncomendaRef = useRef(false);
+  const [confirmandoDados, setConfirmandoDados] = useState(false);
+  const dadosConfirmadosRef = useRef(false);
   const freteTrackRef = useRef<string>("");
 
   const subtotal = obterSubtotal();
@@ -1041,6 +1045,11 @@ export function DeliveryCheckout() {
       );
       return;
     }
+    // Pagamento online: o cliente confere e-mail e CPF antes de o pedido ser criado.
+    if (precisaEmailPagamento && !dadosConfirmadosRef.current) {
+      setConfirmandoDados(true);
+      return;
+    }
 
     const itensResolvidos = itens.map((i) => {
       if (i.modoEncomenda !== "pronto" && i.modoEncomenda !== "encomenda") {
@@ -1336,6 +1345,13 @@ export function DeliveryCheckout() {
       }
 
       await persistirDadosEEndereco(clienteNome, clienteCelular, emailPagamento);
+      // Quem tem login fica com o e-mail conferido no cadastro (o CPF vai gravado no pedido).
+      if (usuario && cliente?.id && emailPagamento && emailPagamento !== cliente.email) {
+        const nomeCadastro = mensagemNomeIncompleto(cliente.nome) ? clienteNome : cliente.nome;
+        await atualizarMeuCadastro(cliente.id, { nome: nomeCadastro, email: emailPagamento }).catch(
+          (e) => console.warn("[checkout] e-mail não salvo no cadastro:", e),
+        );
+      }
 
       if (statusPagamento === "na_loja") {
         limparCarrinho();
@@ -2291,7 +2307,10 @@ export function DeliveryCheckout() {
               <Button
                 className="h-12 bg-cookie-primary px-5 font-bold hover:bg-cookie-primary-hover"
                 disabled={!podePagar}
-                onClick={() => void finalizar()}
+                onClick={() => {
+                  dadosConfirmadosRef.current = false;
+                  void finalizar();
+                }}
               >
                 {enviando
                   ? "…"
@@ -2303,6 +2322,20 @@ export function DeliveryCheckout() {
           )}
         </div>
       </div>
+
+      <ConfirmarDadosPagamento
+        aberto={confirmandoDados}
+        email={guestEmail}
+        onEmail={setGuestEmail}
+        cpf={cpfNota}
+        onCpf={setCpfNota}
+        onCancelar={() => setConfirmandoDados(false)}
+        onConfirmar={() => {
+          setConfirmandoDados(false);
+          dadosConfirmadosRef.current = true;
+          void finalizar();
+        }}
+      />
 
       <ModalConfirmacao
         aberto={confirmarEncomendaAberto}

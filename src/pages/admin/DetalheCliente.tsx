@@ -1,3 +1,4 @@
+import { CadastroCompletoCliente } from "../../components/admin/CadastroCompletoCliente";
 import {
   ArrowLeft,
   ChevronDown,
@@ -456,6 +457,8 @@ export function DetalheCliente() {
       }
       contentClassName="space-y-6"
     >
+      <CadastroCompletoCliente cliente={cliente} />
+
       <div className="bg-white dark:bg-surface-dark border border-gray-200 dark:border-gray-800 rounded-2xl p-6 space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div>

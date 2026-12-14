@@ -306,14 +306,14 @@ export function rotuloPagamentoComanda(
   switch (statusPagamento) {
     case "pago":
       return {
-        rotulo: "JA PAGO",
-        destaque: ">>> JA PAGO <<<",
+        rotulo: "PAGO 100%",
+        destaque: ">>> PAGO 100% <<<",
         pago: true,
       };
     case "sinal":
       return {
-        rotulo: "ENTRADA PAGA",
-        destaque: ">>> ENTRADA PAGA <<<",
+        rotulo: "PAGO 50%",
+        destaque: ">>> PAGO 50% <<<",
         pago: false,
       };
     case "na_loja":
