@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { ChevronDown, ChevronUp, History, Loader2, Search } from "lucide-react";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -31,7 +32,7 @@ import {
   type PeriodoRelatorio,
 } from "../../lib/pedidosAdmin";
 import { rotuloDiaHoraAgendada, situacaoPagamentoEvento } from "../../lib/encomenda";
-import { cobrancaPendenteEvento } from "../../lib/pedidoEvento";
+import { cobrancaPendenteEvento, rotuloQuantoPago } from "../../lib/pedidoEvento";
 import { registrarRestanteRecebido } from "../../lib/restanteEvento";
 import { supabase } from "../../lib/supabase";
 
@@ -406,9 +407,13 @@ export function HistoricoPedidos() {
                                   {pedido.evento_json?.colecao === "natal" ? "Natal" : "Evento"}
                                 </Badge>
                               )}
-                              {cobrancaPendenteEvento(pedido) && (
-                                <Badge className="bg-red-600 text-white border-0 text-[10px]">
-                                  Falta {formatarMoeda(cobrancaPendenteEvento(pedido)?.restante ?? 0)}
+                              {rotuloQuantoPago(pedido) && (
+                                <Badge
+                                  className={`text-white border-0 text-[10px] ${
+                                    rotuloQuantoPago(pedido)?.parcial ? "bg-red-600" : "bg-emerald-600"
+                                  }`}
+                                >
+                                  {rotuloQuantoPago(pedido)?.texto}
                                 </Badge>
                               )}
                               {pedido.cupons && (
@@ -437,7 +442,18 @@ export function HistoricoPedidos() {
                         <TableCell>
                           <div className="min-w-0">
                             <p className="font-semibold text-gray-900 dark:text-white truncate max-w-[180px]">
-                              {pedido.cliente_nome}
+                              {pedido.cliente_id ? (
+                                <Link
+                                  to={`/admin/clientes/${pedido.cliente_id}`}
+                                  onClick={(e) => e.stopPropagation()}
+                                  className="underline decoration-dotted underline-offset-4 hover:text-cookie-primary"
+                                  title="Abrir cadastro do cliente"
+                                >
+                                  {pedido.cliente_nome}
+                                </Link>
+                              ) : (
+                                pedido.cliente_nome
+                              )}
                             </p>
                             {pedido.cliente_celular && (
                               <p className="text-xs text-gray-500">

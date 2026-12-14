@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import { BotaoInstalarPwa } from "../../components/BotaoInstalarPwa";
+import { ConfirmarDadosPagamento } from "../../components/ConfirmarDadosPagamento";
 import { ModalConfirmacao } from "../../components/ModalConfirmacao";
 import { TimelinePedido } from "../../components/TimelinePedido";
 import { track } from "../../lib/analytics";
@@ -70,6 +71,9 @@ export function DeliveryPedido() {
   const [pushAtivo, setPushAtivo] = useState(false);
   const [ativandoPush, setAtivandoPush] = useState(false);
   const [pagandoNovamente, setPagandoNovamente] = useState(false);
+  const [confirmandoDados, setConfirmandoDados] = useState(false);
+  const [emailPagar, setEmailPagar] = useState("");
+  const [cpfPagar, setCpfPagar] = useState<string | undefined>(undefined);
   const [confirmarCancelar, setConfirmarCancelar] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [repedindo, setRepedindo] = useState(false);
@@ -252,29 +256,31 @@ export function DeliveryPedido() {
     }
   };
 
+  // o e-mail não vem do banco: o cliente confere (ou digita) antes de cada tentativa
+  const abrirPagamento = () => {
+    setEmailPagar(lerGuestDeliveryLocal()?.email?.trim() ?? "");
+    setConfirmandoDados(true);
+  };
+
   const pagarNovamente = async () => {
     if (!pedido || pagandoNovamente) return;
+    setConfirmandoDados(false);
     setPagandoNovamente(true);
     try {
-      // o e-mail não vem mais do banco: usa o que este aparelho guardou no checkout
-      const email = lerGuestDeliveryLocal()?.email?.trim() || null;
-
-      if (!email || !email.includes("@")) {
-        toast.error(
-          "Informe um e-mail válido na conta ou no checkout para pagar.",
-        );
-        return;
-      }
+      const email = emailPagar.trim();
 
       toast.message("Abrindo pagamento seguro…");
       const checkout = await iniciarCheckoutAsaas(pedido.id, {
         email,
+        cpf: cpfPagar,
         forcarNovo: true,
       });
       window.location.assign(checkout.checkout_url);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
       toast.error(msg || "Não foi possível gerar o pagamento");
+      // pedido sem CPF gravado: a próxima tentativa pede o CPF na mesma janela
+      if (/cpf/i.test(msg)) setCpfPagar((c) => c ?? "");
       setPagandoNovamente(false);
     }
   };
@@ -535,7 +541,7 @@ export function DeliveryPedido() {
             <button
               type="button"
               disabled={pagandoNovamente || cancelando}
-              onClick={() => void pagarNovamente()}
+              onClick={abrirPagamento}
               className="w-full h-12 rounded-2xl bg-cookie-primary text-white font-bold disabled:opacity-60"
             >
               {pagandoNovamente ? "Abrindo pagamento…" : "Pagar agora"}
@@ -769,6 +775,16 @@ export function DeliveryPedido() {
           </Link>
         </div>
       </div>
+
+      <ConfirmarDadosPagamento
+        aberto={confirmandoDados}
+        email={emailPagar}
+        onEmail={setEmailPagar}
+        cpf={cpfPagar}
+        onCpf={setCpfPagar}
+        onCancelar={() => setConfirmandoDados(false)}
+        onConfirmar={() => void pagarNovamente()}
+      />
 
       <ModalConfirmacao
         aberto={confirmarCancelar}

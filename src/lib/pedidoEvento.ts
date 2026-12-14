@@ -58,6 +58,14 @@ export function rotuloCobrarNaRetirada(pedido: PedidoComEvento): string | null {
   return c ? `Cobrar na retirada: ${formatarValorBRL(c.restante)}` : null;
 }
 
+/** Quanto já foi pago, para a loja bater o olho: null quando nada foi pago. */
+export function rotuloQuantoPago(pedido: PedidoComEvento): { texto: string; parcial: boolean } | null {
+  if (pedido.status_pagamento === "pago") return { texto: "PAGO 100%", parcial: false };
+  if (pedido.status_pagamento !== "sinal") return null;
+  const falta = cobrancaPendenteEvento(pedido)?.restante;
+  return { texto: falta ? `PAGO 50% · FALTA ${formatarValorBRL(falta)}` : "PAGO 50%", parcial: true };
+}
+
 /** "Pedir de novo" não vale para Eventos/Natal: as caixas não vão para a sacola normal. */
 export function podePedirDeNovo(pedido: { origem?: string | null }): boolean {
   return pedido.origem !== "evento";

@@ -25,7 +25,7 @@ import {
 } from "../../lib/pedidoAgendado";
 
 import { rotuloDiaHoraAgendada } from "../../lib/encomenda";
-import { cobrancaPendenteEvento, rotuloCobrarNaRetirada } from "../../lib/pedidoEvento";
+import { cobrancaPendenteEvento, rotuloQuantoPago } from "../../lib/pedidoEvento";
 
 export interface EscolhaComboPedidoKds {
   nome_grupo: string;
@@ -195,25 +195,16 @@ function TagsPedidoKds({ pedido }: { pedido: PedidoKds }) {
     );
   }
 
-  const cobrarNaRetirada = rotuloCobrarNaRetirada(pedido);
-  if (cobrarNaRetirada) {
+  const pago = rotuloQuantoPago(pedido);
+  if (pago) {
     tags.push(
       <span
-        key="cobrar-retirada"
-        className="shrink-0 text-[0.6875rem] font-black uppercase tracking-wide px-2 py-1 rounded bg-red-600 text-white"
+        key="pago"
+        className={`shrink-0 text-[0.6875rem] font-black uppercase tracking-wide px-2 py-1 rounded text-white ${
+          pago.parcial ? "bg-red-600" : "bg-emerald-600"
+        }`}
       >
-        {cobrarNaRetirada}
-      </span>,
-    );
-  }
-
-  if (pedido.status_pagamento === "sinal") {
-    tags.push(
-      <span
-        key="sinal"
-        className="shrink-0 text-[0.625rem] font-black uppercase tracking-wide px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800"
-      >
-        Sinal 50%
+        {pago.texto}
       </span>,
     );
   }

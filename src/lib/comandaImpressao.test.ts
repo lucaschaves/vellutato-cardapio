@@ -20,7 +20,7 @@ describe("rótulos da comanda", () => {
   });
 
   it("pagamento pago vs na_loja vs caixa", () => {
-    expect(rotuloPagamentoComanda("pago").destaque).toContain("JA PAGO");
+    expect(rotuloPagamentoComanda("pago").destaque).toContain("PAGO 100%");
     expect(rotuloPagamentoComanda("na_loja").destaque).toContain(
       "PAGAR NA LOJA",
     );
@@ -49,7 +49,7 @@ describe("rótulos da comanda", () => {
 });
 
 describe("montarComandaImpressao — destaques", () => {
-  it("evidencia origem, retirada e JA PAGO no texto", () => {
+  it("evidencia origem, retirada e PAGO 100% no texto", () => {
     const comanda = montarComandaImpressao({
       id: "p1",
       sequencia_pedido: 42,
@@ -77,8 +77,8 @@ describe("montarComandaImpressao — destaques", () => {
     const texto = comanda.texto_comanda;
     expect(texto).toContain("ORIGEM: DELIVERY");
     expect(texto).toContain("RETIRADA NA LOJA");
-    expect(texto).toContain("JA PAGO");
-    expect(comanda.pagamento_rotulo).toBe("JA PAGO");
+    expect(texto).toContain("PAGO 100%");
+    expect(comanda.pagamento_rotulo).toBe("PAGO 100%");
     expect(comanda.modalidade_rotulo).toBe("RETIRADA NA LOJA");
     expect(comanda.versao).toBe(4);
   });
@@ -209,7 +209,7 @@ describe("comanda de evento com entrada paga", () => {
   it("sinal com resto: imprime Cobrar na retirada nas duas vias", () => {
     const c = montarComandaImpressao(pedidoEvento("sinal", 50));
     expect(c.cobrar_na_retirada?.replace(/\s/g, " ")).toBe("Cobrar na retirada: R$ 50,00");
-    expect(c.pagamento_rotulo).toBe("ENTRADA PAGA");
+    expect(c.pagamento_rotulo).toBe("PAGO 50%");
     for (const via of c.vias) expect(via.texto).toContain("COBRAR NA RETIRADA: R$ 50,00");
   });
 
