@@ -9,7 +9,7 @@ import {
   COLUNAS_PRODUTO_NATAL,
   mapProdutoNatal,
   encomendasEncerradas,
-  proximaRetiradaNatal,
+  primeiraRetiradaNatal,
   type CategoriaNatal,
   type HorarioLoja,
   type ProdutoNatal,
@@ -28,6 +28,7 @@ type ConfigNatal = {
   encerra_em: string | null;
   retirada_ate: string | null;
   dias_uteis_prazo: number;
+  corte_hora?: string | null;
 };
 
 const FUSO = "America/Sao_Paulo";
@@ -140,7 +141,7 @@ export function DeliveryNatal() {
   const retirada = useMemo(
     () =>
       config
-        ? proximaRetiradaNatal(new Date(), horarios, config.dias_uteis_prazo, fechadas)
+        ? primeiraRetiradaNatal(new Date(), horarios, config, fechadas)
         : null,
     [config, horarios, fechadas],
   );
