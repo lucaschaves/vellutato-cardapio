@@ -78,6 +78,7 @@ export interface PedidoKds {
     | "cancelado"
     | "aguardando_pagamento";
   agendado_para?: string | null;
+  observacao_pedido?: string | null;
   ifood_order_id?: string | null;
   voa_order_id?: string | null;
   tracking_url?: string | null;
@@ -155,6 +156,7 @@ export function fingerprintPedidoKds(p: PedidoKds): string {
     restante: p.evento_json?.valor_restante,
     entrada: p.evento_json?.valor_entrada,
     agendado: p.agendado_para,
+    observacao: p.observacao_pedido,
     voa: p.voa_order_id,
     tracking: p.tracking_url,
     itens: p.pedido_itens.map((i) => ({
@@ -550,6 +552,12 @@ export const CardPedidoKds = memo(function CardPedidoKds({
           </li>
         ))}
       </ul>
+
+      {pedido.observacao_pedido && (
+        <p className="rounded-lg border border-red-300 bg-red-50 p-2 text-sm font-bold text-red-700">
+          Obs. do pedido: {pedido.observacao_pedido}
+        </p>
+      )}
 
       <div className="flex items-center justify-between border-t border-gray-100 dark:border-gray-800 pt-2">
         <span className="text-xs font-bold uppercase tracking-wide text-gray-500">

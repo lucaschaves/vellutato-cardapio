@@ -67,6 +67,7 @@ interface PedidoHistorico {
   criado_em: string;
   status_pagamento: string | null;
   agendado_para: string | null;
+  observacao_pedido?: string | null;
   evento_json: {
     colecao?: string | null;
     percentual_entrada?: number;
@@ -148,7 +149,7 @@ export function HistoricoPedidos() {
           id, sequencia_pedido, cliente_nome, cliente_celular, cliente_id,
           identificador, origem, status, total, valor_total, desconto_aplicado,
           taxa_entrega, desconto_frete, acrescimo_clima, subtotal_itens, criado_em,
-          status_pagamento, agendado_para, evento_json,
+          status_pagamento, agendado_para, evento_json, observacao_pedido,
           cupons!cupom_id ( codigo, tipo, valor ),
           pedido_itens (
             id, quantidade, preco_unitario, observacoes,
@@ -491,6 +492,11 @@ export function HistoricoPedidos() {
                             className="bg-gray-50/80 dark:bg-[#1a1815] p-4"
                           >
                             <div className="space-y-3">
+                              {pedido.observacao_pedido && (
+                                <p className="rounded-xl border border-red-300 bg-red-50 p-3 text-sm font-semibold text-red-700">
+                                  Obs. do pedido: {pedido.observacao_pedido}
+                                </p>
+                              )}
                               {situacaoPagamentoEvento(pedido) && (
                                 <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950">
                                   <div>

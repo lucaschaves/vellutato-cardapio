@@ -10,12 +10,16 @@ import { buscarDatasFechadas } from "../../lib/datasFechadas";
 import { cpfValido, formatarCpf } from "../../lib/deliveryCliente";
 import { hojeLoja } from "../../lib/eventos";
 import { horariosRetiradaNoDia } from "../../lib/lojaAgendamento";
+import { buscarHorariosLoja } from "../../lib/lojaStatus";
 import {
   alternarAdicionalNatal,
   COLUNAS_PRODUTO_NATAL,
   erroAdicionaisNatal,
   mapProdutoNatal,
   mensagemErroNatal,
+  horasRetiradaNatal,
+  primeiraRetiradaNatal,
+  type RegrasRetiradaNatal,
   type ProdutoNatal,
 } from "../../lib/natal";
 import { avisosPedidoLoja, totalPedidoLoja, type LinhaPedidoLoja } from "../../lib/natalLoja";
@@ -28,6 +32,8 @@ type Config = {
   encerra_em: string | null;
   retirada_ate: string;
   limites_dia?: Record<string, string> | null;
+  horarios_dia?: RegrasRetiradaNatal["horarios_dia"];
+  corte_hora?: string | null;
   dias_uteis_prazo: number;
 };
 
@@ -69,14 +75,8 @@ export function AdminPedidoNatal() {
         setConfig(cfg);
         setFechadas(datas);
         // mesmo prazo que o banco aplica ao site; aqui só vira aviso
-        const { data: minimo } = await (supabase.rpc.bind(supabase) as unknown as (
-          f: string,
-          a: Record<string, unknown>,
-        ) => PromiseLike<{ data: string | null }>)("proximo_dia_retirada", {
-          p_a_partir_de: new Date().toISOString(),
-          p_dias: cfg.dias_uteis_prazo,
-        });
-        setPrazoMinimo(minimo);
+        const horarios = await buscarHorariosLoja();
+        setPrazoMinimo(primeiraRetiradaNatal(new Date(), horarios, cfg, datas));
       } catch (e) {
         console.error("[ERRO - PEDIDO NATAL]", e);
         toast.error("Falha ao carregar o cardápio de Natal.");
@@ -95,8 +95,9 @@ export function AdminPedidoNatal() {
       if (!ativo) return;
       const fim = new Date(config.retirada_ate);
       const ultimaHora = fim.toLocaleTimeString("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit" });
-      const limite = config.limites_dia?.[data] ?? (hojeLoja(fim) === data ? ultimaHora : null);
-      const opcoes = limite ? r.opcoes.filter((o) => o <= limite) : r.opcoes;
+      const limite = hojeLoja(fim) === data ? ultimaHora : null;
+      const doDia = horasRetiradaNatal(data, r.opcoes, config);
+      const opcoes = limite ? doDia.filter((o) => o <= limite) : doDia;
       setHoras(opcoes);
       setAvisoHora(r.aviso);
       setHora((h) => (opcoes.includes(h) ? h : ""));

@@ -14,6 +14,7 @@ interface ConfigNatal {
   retirada_ate: string;
   anuncio_produto_id?: string | null;
   dias_uteis_prazo: number;
+  corte_hora?: string | null;
 }
 
 interface CategoriaNatal {
@@ -314,9 +315,13 @@ export function GerenciamentoNatal() {
             </div>
             <div>
               <span className="text-xs font-semibold text-gray-500">
-                Prazo mínimo em dias úteis (somente leitura)
+                Prazo para retirar (somente leitura)
               </span>
-              <p>{config.dias_uteis_prazo}</p>
+              <p>
+                {config.corte_hora
+                  ? `Pedido até ${config.corte_hora.slice(0, 5)} retira no dia seguinte`
+                  : `${config.dias_uteis_prazo} dias úteis`}
+              </p>
             </div>
           </div>
           <p className="text-xs text-gray-500">

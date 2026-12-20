@@ -110,6 +110,7 @@ export interface ComandaImpressao {
 
 type PedidoBrutoImpressao = {
   id: string;
+  observacao_pedido?: string | null;
   sequencia_pedido?: number | null;
   origem?: string | null;
   modalidade?: string | null;
@@ -523,6 +524,7 @@ function montarVia(opts: {
 }
 
 interface DadosComanda {
+  observacaoPedido: string | null;
   itens: ItemComandaImpressao[];
   qtdLoja: number;
   qtdLevar: number;
@@ -616,6 +618,7 @@ function derivarDadosComanda(pedido: PedidoBrutoImpressao): DadosComanda {
       pedido.agendado_para,
       pedido.modalidade,
     ),
+    observacaoPedido: pedido.observacao_pedido?.trim() || null,
     pagamento: rotuloPagamentoComanda(pedido.status_pagamento),
     cobrarNaRetirada: rotuloCobrarNaRetirada({
       origem: pedido.origem,
@@ -704,6 +707,7 @@ function montarComandaPadrao(
   const linhasCozinha: string[] = [
     ...cabecalhoComum({ ...cabecaBase, tituloVia: "VIA COZINHA" }),
     ...linhasDosItens(itens, { destacarPreco: true }),
+    ...linhasObservacaoPedido(dados.observacaoPedido),
   ];
   if (desconto > 0) {
     linhasCozinha.push(linhaDoisLados("Subtotal", formatarMoeda(subtotalItens)));
@@ -746,6 +750,7 @@ function montarComandaPadrao(
   }
 
   linhasCliente.push(...linhasDosItens(itens, { destacarPreco: true }));
+  linhasCliente.push(...linhasObservacaoPedido(dados.observacaoPedido));
 
   if (desconto > 0) {
     linhasCliente.push(linhaDoisLados("Subtotal", formatarMoeda(subtotalItens)));
@@ -793,6 +798,10 @@ type CtxConfig = {
 
 function centralizarBloco(texto: string, largura: number): string[] {
   return envolver(texto, "", largura).map((l) => centralizar(l.trim(), largura));
+}
+
+function linhasObservacaoPedido(texto: string | null, largura?: number): string[] {
+  return texto ? envolver(`OBS DO PEDIDO: ${texto.toUpperCase()}`, "", largura) : [];
 }
 
 function linhasDeUmItemLargura(
@@ -937,11 +946,14 @@ function conteudoCampo(id: CampoImpressaoId, ctx: CtxConfig): string[] {
       return l;
     }
     case "itens":
-      return renderItensConfig(dados.itens, {
-        largura,
-        precoPorItem: fmt.precoPorItem,
-        linhaEntre: fmt.linhaEntreItens,
-      });
+      return [
+        ...renderItensConfig(dados.itens, {
+          largura,
+          precoPorItem: fmt.precoPorItem,
+          linhaEntre: fmt.linhaEntreItens,
+        }),
+        ...linhasObservacaoPedido(dados.observacaoPedido, largura),
+      ];
     case "subtotal":
       return [
         linhaDoisLados("Subtotal", formatarMoeda(dados.subtotalItens), largura),

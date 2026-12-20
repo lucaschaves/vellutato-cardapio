@@ -186,3 +186,52 @@ export function erroAdicionaisNatal(
   if (max != null && marcados.length > max) return `Escolha no máximo ${max} recheio(s).`;
   return null;
 }
+
+export type RegrasRetiradaNatal = {
+  dias_uteis_prazo: number;
+  corte_hora?: string | null;
+  hora_minima?: string | null;
+  limites_dia?: Record<string, string> | null;
+  horarios_dia?: Record<string, { abre: string; fecha: string }> | null;
+};
+
+/** Primeira data de retirada. Com horário de corte: até ele, o próximo dia aberto; depois, um dia mais tarde. */
+export function primeiraRetiradaNatal(
+  agora: Date,
+  horarios: HorarioLoja[],
+  regras: RegrasRetiradaNatal,
+  fechadas: string[] = [],
+): string | null {
+  let dias = regras.dias_uteis_prazo;
+  if (regras.corte_hora) {
+    const hora = agora.toLocaleTimeString("en-GB", { timeZone: "America/Sao_Paulo", hourCycle: "h23" });
+    dias = hora > `${regras.corte_hora.slice(0, 5)}:00` ? 2 : 1;
+  }
+  return proximaRetiradaNatal(agora, horarios, dias, fechadas);
+}
+
+/**
+ * Horários oferecidos numa data. `daLoja` são os do horário semanal; uma data com horário especial os substitui.
+ * `minData` (só o site) é o primeiro dia possível, que começa em `hora_minima`.
+ */
+export function horasRetiradaNatal(
+  data: string,
+  daLoja: string[],
+  regras: RegrasRetiradaNatal,
+  minData: string | null = null,
+): string[] {
+  const especial = regras.horarios_dia?.[data];
+  let horas = daLoja;
+  if (especial) {
+    const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+    horas = [];
+    for (let m = minutos(especial.abre); m <= minutos(especial.fecha); m += 15) {
+      horas.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+    }
+  } else if (minData === data && regras.hora_minima) {
+    const piso = regras.hora_minima.slice(0, 5);
+    horas = horas.filter((h) => h >= piso);
+  }
+  const limite = regras.limites_dia?.[data];
+  return limite ? horas.filter((h) => h <= limite) : horas;
+}

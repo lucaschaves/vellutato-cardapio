@@ -231,6 +231,7 @@ export function DeliveryCheckout() {
   const [textoConfirmarEncomenda, setTextoConfirmarEncomenda] = useState("");
   const confirmarEncomendaRef = useRef(false);
   const [confirmandoDados, setConfirmandoDados] = useState(false);
+  const [observacaoPedido, setObservacaoPedido] = useState("");
   const dadosConfirmadosRef = useRef(false);
   const freteTrackRef = useRef<string>("");
 
@@ -1321,7 +1322,7 @@ export function DeliveryCheckout() {
             : null,
         distancia_km: distanciaFinal,
         agendado_para: agendadoPara,
-      }, { email: emailPagamento, cupons: cuponsPedido });
+      }, { email: emailPagamento, cupons: cuponsPedido, observacao: observacaoPedido });
 
       guardarPedidoLocal(resultado.pedido_id);
 
@@ -2205,6 +2206,21 @@ export function DeliveryCheckout() {
                 : null
             }
           />
+
+          <section className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-2">
+            <label htmlFor="checkout-observacao" className="block font-bold">
+              Observações do pedido <span className="font-normal text-zinc-400">(opcional)</span>
+            </label>
+            <textarea
+              id="checkout-observacao"
+              value={observacaoPedido}
+              onChange={(e) => setObservacaoPedido(e.target.value)}
+              maxLength={300}
+              rows={2}
+              placeholder="Ex.: sem granulado, tocar a campainha"
+              className="w-full rounded-xl border border-zinc-200 px-3 py-2 text-sm"
+            />
+          </section>
 
           <section className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
             <div className="space-y-1">

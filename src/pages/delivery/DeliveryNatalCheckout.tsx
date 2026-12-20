@@ -13,7 +13,9 @@ import {
   encomendasEncerradas,
   limiteRetiradaNatal,
   mensagemErroNatal,
-  proximaRetiradaNatal,
+  primeiraRetiradaNatal,
+  horasRetiradaNatal,
+  type RegrasRetiradaNatal,
   type HorarioLoja,
 } from "../../lib/natal";
 import { buscarDatasFechadas } from "../../lib/datasFechadas";
@@ -35,6 +37,9 @@ type ConfigNatal = {
   retirada_ate: string | null;
   limites_dia?: Record<string, string> | null;
   dias_uteis_prazo: number;
+  corte_hora?: string | null;
+  hora_minima?: string | null;
+  horarios_dia?: RegrasRetiradaNatal["horarios_dia"];
 };
 
 function moeda(valor: number) {
@@ -120,7 +125,7 @@ export function DeliveryNatalCheckout() {
   const minData = useMemo(
     () =>
       config
-        ? proximaRetiradaNatal(new Date(), horarios, config.dias_uteis_prazo, fechadas)
+        ? primeiraRetiradaNatal(new Date(), horarios, config, fechadas)
         : null,
     [config, horarios, fechadas],
   );
@@ -151,20 +156,21 @@ export function DeliveryNatalCheckout() {
           opcoes = opcoes.filter((o) => o <= limite);
         }
       }
-      const limiteDoDia = config.limites_dia?.[data];
-      if (limiteDoDia) opcoes = opcoes.filter((o) => o <= limiteDoDia);
+      opcoes = horasRetiradaNatal(data, opcoes, config, minData);
       setOpcoesHora(opcoes);
       setAvisoHora(
         opcoes.length === 0 && !r.aviso
           ? "Sem horários disponíveis nessa data."
-          : r.aviso,
+          : config.horarios_dia?.[data]
+            ? "Horário especial de retirada neste dia."
+            : r.aviso,
       );
       setHora((atual) => (opcoes.includes(atual) ? atual : ""));
     });
     return () => {
       ativo = false;
     };
-  }, [data, dataOk, config, horarios]);
+  }, [data, dataOk, config, horarios, minData]);
 
   // Estimativa apenas para exibição; o banco recalcula o total.
   const total = totalNatal(itens);

@@ -42,11 +42,9 @@ function listaCupons(cupons?: CupomValidado[]) {
 
 export function criarPedidoDeliveryPublico(
   pedido: Omit<NovoPedidoDelivery, "cliente_id">,
-  opts: { email?: string | null; cupons?: CupomValidado[] } = {},
+  opts: { email?: string | null; cupons?: CupomValidado[]; observacao?: string } = {},
 ): Promise<PedidoCriado> {
-  return criar(
-    "criar_pedido_delivery_publico",
-    {
+  const args = {
       p_cliente_nome: pedido.cliente_nome,
       p_cliente_celular: pedido.cliente_celular,
       p_cupom_id: pedido.cupom_id,
@@ -67,9 +65,13 @@ export function criarPedidoDeliveryPublico(
       p_agendado_para: pedido.agendado_para || null,
       p_email: opts.email?.trim() || null,
       p_cupons: listaCupons(opts.cupons),
-    },
-    { modalidade: pedido.modalidade },
-  );
+    };
+  const props = { modalidade: pedido.modalidade };
+  const observacao = opts.observacao?.trim();
+  // sem observação, o caminho é o de sempre
+  return observacao
+    ? criar("criar_pedido_delivery_observado", { p_args: args, p_observacao: observacao }, props)
+    : criar("criar_pedido_delivery_publico", args, props);
 }
 
 /** Mesa, balcão e totem. */
