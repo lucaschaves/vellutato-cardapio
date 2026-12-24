@@ -100,6 +100,12 @@ function PaginaProduto({ produto: p, aberto }: { produto: ProdutoNatal; aberto: 
   const navigate = useNavigate();
   const adicionar = useNatalCartStore((s) => s.adicionar);
   const [qtd, setQtd] = useState(1);
+  const jaNaEncomenda = useNatalCartStore((s) =>
+    s.itens.reduce((n, i) => (i.produtoId === p.id ? n + i.quantidade : n), 0),
+  );
+  // quanto ainda dá para pôr na encomenda; sem controle de estoque vale só o limite do carrinho
+  const restante = p.estoque == null ? QTD_MAXIMA : Math.max(0, p.estoque - jaNaEncomenda);
+  const maximo = Math.min(QTD_MAXIMA, restante);
   const [marcados, setMarcados] = useState<string[]>([]);
   const [obs, setObs] = useState("");
   const fotosExtras = useFotosExtras(p.id);
@@ -224,6 +230,10 @@ function PaginaProduto({ produto: p, aberto }: { produto: ProdutoNatal; aberto: 
         </label>
       )}
 
+      {aberto && p.estoque != null && p.estoque > 0 && p.estoque <= 5 && (
+        <p className="mt-3 text-sm font-bold text-red-700">Restam {p.estoque}.</p>
+      )}
+
       {aberto && (
         <div className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur border-t border-zinc-200 p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <div className="max-w-3xl mx-auto flex items-center gap-3">
@@ -241,8 +251,8 @@ function PaginaProduto({ produto: p, aberto }: { produto: ProdutoNatal; aberto: 
               <button
                 type="button"
                 className="h-11 w-11 rounded-xl bg-white shadow-sm flex items-center justify-center disabled:opacity-40"
-                onClick={() => setQtd((q) => Math.min(QTD_MAXIMA, q + 1))}
-                disabled={qtd >= QTD_MAXIMA}
+                onClick={() => setQtd((q) => Math.min(maximo, q + 1))}
+                disabled={qtd >= maximo}
                 aria-label="Aumentar"
               >
                 <Plus size={18} />
@@ -251,8 +261,13 @@ function PaginaProduto({ produto: p, aberto }: { produto: ProdutoNatal; aberto: 
             <Button
               className="h-13 flex-1 rounded-2xl bg-red-700 hover:bg-red-800 text-white font-bold"
               onClick={confirmar}
+              disabled={restante <= 0}
             >
-              Adicionar · {moeda(unitario * qtd)}
+              {p.estoque === 0
+                ? "Esgotado"
+                : restante <= 0
+                  ? "Tudo já está na encomenda"
+                  : `Adicionar · ${moeda(unitario * qtd)}`}
             </Button>
           </div>
         </div>

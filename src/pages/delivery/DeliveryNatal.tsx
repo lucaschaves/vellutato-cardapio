@@ -280,10 +280,18 @@ export function DeliveryNatal() {
       {!encerrado && itens.length > 0 && (
         <section className="bg-white rounded-2xl border border-zinc-200 p-4 space-y-3">
           <h2 className="font-bold">Sua encomenda</h2>
-          {itens.map((item) => (
+          {itens.map((item) => {
+            const estoque = produtos.find((p) => p.id === item.produtoId)?.estoque ?? null;
+            const noCarrinho = itens.reduce((n, i) => (i.produtoId === item.produtoId ? n + i.quantidade : n), 0);
+            return (
             <div key={item.idUnico} className="flex items-start justify-between gap-3 text-sm">
               <div className="min-w-0">
                 <p className="font-semibold">{item.nome}</p>
+                {estoque != null && noCarrinho > estoque && (
+                  <p className="text-xs font-bold text-red-700">
+                    {estoque === 0 ? "Esgotou. Remova para continuar." : `Restam só ${estoque}. Diminua a quantidade.`}
+                  </p>
+                )}
                 {(item.adicionais.length > 0 || item.observacao) && (
                   <p className="text-xs text-zinc-500">
                     {[item.adicionais.map((a) => a.nome).join(", "), item.observacao]
@@ -307,7 +315,7 @@ export function DeliveryNatal() {
                   type="button"
                   aria-label={`Aumentar ${item.nome}`}
                   className="p-2 disabled:opacity-40"
-                  disabled={item.quantidade >= QTD_MAXIMA}
+                  disabled={item.quantidade >= QTD_MAXIMA || (estoque != null && noCarrinho >= estoque)}
                   onClick={() => alterarQuantidade(item.idUnico, item.quantidade + 1)}
                 >
                   <Plus size={14} />
@@ -322,7 +330,8 @@ export function DeliveryNatal() {
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </section>
       )}
 
@@ -369,6 +378,11 @@ function CartaoProdutoNatal({ produto: p }: { produto: ProdutoNatal }) {
       </div>
       <div className="flex-1 min-w-0 flex flex-col">
         <h3 className="font-bold leading-snug text-sm">{p.nome}</h3>
+        {p.estoque === 0 ? (
+          <span className="self-start rounded-full bg-zinc-800 px-2 py-0.5 text-[11px] font-bold text-white">Esgotado</span>
+        ) : p.estoque != null && p.estoque <= 5 ? (
+          <span className="text-[11px] font-bold text-red-700">Restam {p.estoque}</span>
+        ) : null}
         <TagMedidaProduto
           valor={p.medida_valor}
           unidade={p.medida_unidade}

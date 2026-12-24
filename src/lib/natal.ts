@@ -20,6 +20,8 @@ export type ProdutoNatal = {
   adicionais: { id: string; nome: string; preco: number }[];
   adicional_obrigatorio?: boolean;
   adicional_maximo?: number | null;
+  /** Quantas unidades ainda podem ser vendidas; null = sem controle de estoque. */
+  estoque?: number | null;
 };
 
 export type CategoriaNatal = { id: string; nome: string; ordem: number };
@@ -139,7 +141,7 @@ export function chamadaPrazoNatal(agora: Date, encerraEm: string | null): string
 
 /** Colunas do produto de Natal, usadas na lista e na página do produto. */
 export const COLUNAS_PRODUTO_NATAL =
-  "id, nome, descricao, imagem_url, preco, medida_valor, medida_unidade, natal_categoria_id, adicional_obrigatorio, adicional_maximo, produto_adicionais ( adicionais ( id, nome, preco, disponivel ) )";
+  "id, nome, descricao, imagem_url, preco, medida_valor, medida_unidade, natal_categoria_id, adicional_obrigatorio, adicional_maximo, controlar_estoque, quantidade_estoque, produto_adicionais ( adicionais ( id, nome, preco, disponivel ) )";
 
 export function mapProdutoNatal(row: Record<string, unknown>): ProdutoNatal {
   const rel = (row.produto_adicionais as { adicionais: unknown }[] | null) ?? [];
@@ -153,6 +155,7 @@ export function mapProdutoNatal(row: Record<string, unknown>): ProdutoNatal {
     descricao: row.descricao ? String(row.descricao) : null,
     imagem_url: row.imagem_url ? String(row.imagem_url) : null,
     preco: Number(row.preco) || 0,
+    estoque: row.controlar_estoque ? Math.max(0, Number(row.quantidade_estoque) || 0) : null,
     medida_valor: row.medida_valor == null ? null : Number(row.medida_valor),
     medida_unidade: row.medida_unidade ? String(row.medida_unidade) : null,
     categoria_id: row.natal_categoria_id ? String(row.natal_categoria_id) : null,
