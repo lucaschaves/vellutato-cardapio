@@ -15,6 +15,9 @@ import {
   mensagemErroNatal,
   primeiraRetiradaNatal,
   horasRetiradaNatal,
+  datasProntaEntrega,
+  horasProntaEntrega,
+  type ProntaEntrega,
   type RegrasRetiradaNatal,
   type HorarioLoja,
 } from "../../lib/natal";
@@ -40,6 +43,7 @@ type ConfigNatal = {
   corte_hora?: string | null;
   hora_minima?: string | null;
   horarios_dia?: RegrasRetiradaNatal["horarios_dia"];
+  pronta_entrega?: ProntaEntrega | null;
 };
 
 function moeda(valor: number) {
@@ -78,6 +82,24 @@ export function DeliveryNatalCheckout() {
   const { nome, setNome, telefone, setTelefone, email, setEmail, cpf, setCpf, daConta, doAparelho, lembrar } =
     useDadosComprador();
   const [quemRetira, setQuemRetira] = useState("");
+  const [categoriaPorProduto, setCategoriaPorProduto] = useState<Record<string, string | null>>({});
+  const idsItens = [...new Set(itens.map((i) => i.produtoId))].sort().join(",");
+  useEffect(() => {
+    if (!idsItens) return;
+    let ativo = true;
+    void supabase
+      .from("produtos")
+      .select("id, natal_categoria_id")
+      .in("id", idsItens.split(","))
+      .then(({ data: linhas }) => {
+        if (!ativo || !linhas) return;
+        const lista = linhas as unknown as { id: string; natal_categoria_id: string | null }[];
+        setCategoriaPorProduto(Object.fromEntries(lista.map((l) => [l.id, l.natal_categoria_id])));
+      });
+    return () => {
+      ativo = false;
+    };
+  }, [idsItens]);
   const [data, setData] = useState("");
   const [hora, setHora] = useState("");
   const [avisoHoraApi, setAvisoHora] = useState<string | null>(null);
@@ -122,18 +144,26 @@ export function DeliveryNatalCheckout() {
     !carregando &&
     (!config?.ativo || encomendasEncerradas(new Date(), config.encerra_em));
 
-  const minData = useMemo(
+  const prontas = datasProntaEntrega(
+    new Date(),
+    config?.pronta_entrega,
+    itens.map((i) => categoriaPorProduto[i.produtoId]),
+  );
+
+  const minNormal = useMemo(
     () =>
       config
         ? primeiraRetiradaNatal(new Date(), horarios, config, fechadas)
         : null,
     [config, horarios, fechadas],
   );
+  const minData = prontas[0] && (!minNormal || prontas[0] < minNormal) ? prontas[0] : minNormal;
+  const ehPronta = prontas.includes(data);
   const maxData = config?.retirada_ate ? hojeLoja(new Date(config.retirada_ate)) : null;
   const semDataDisponivel = !carregando && !erroCarga && !encerrado && !minData;
 
   const avisoData =
-    data && minData && data < minData
+    data && !ehPronta && minNormal && data < minNormal
       ? "Essa data é antes do prazo mínimo."
       : data && maxData && data > maxData
         ? "Essa data é depois do fim das retiradas de Natal."
@@ -156,13 +186,18 @@ export function DeliveryNatalCheckout() {
           opcoes = opcoes.filter((o) => o <= limite);
         }
       }
-      opcoes = horasRetiradaNatal(data, opcoes, config, minData);
+      opcoes = horasRetiradaNatal(data, opcoes, config, ehPronta ? null : minNormal);
+      if (ehPronta) {
+        opcoes = horasProntaEntrega(new Date(), data, opcoes, config.pronta_entrega?.antecedencia_horas);
+      }
       setOpcoesHora(opcoes);
       setAvisoHora(
         opcoes.length === 0 && !r.aviso
           ? "Sem horários disponíveis nessa data."
-          : config.horarios_dia?.[data]
-            ? "Horário especial de retirada neste dia."
+          : ehPronta
+            ? `Pronta entrega: retirada a partir de ${config.pronta_entrega?.antecedencia_horas ?? 2}h depois do pedido.`
+            : config.horarios_dia?.[data]
+              ? "Horário especial de retirada neste dia."
             : r.aviso,
       );
       setHora((atual) => (opcoes.includes(atual) ? atual : ""));
@@ -170,7 +205,7 @@ export function DeliveryNatalCheckout() {
     return () => {
       ativo = false;
     };
-  }, [data, dataOk, config, horarios, minData]);
+  }, [data, dataOk, config, horarios, minNormal, ehPronta]);
 
   // Estimativa apenas para exibição; o banco recalcula o total.
   const total = totalNatal(itens);
@@ -202,10 +237,10 @@ export function DeliveryNatalCheckout() {
       toast.error("Informe um telefone válido.");
       return;
     }
-    if (!minData || !data || data < minData) {
+    if (!minData || !data || data < minData || (!ehPronta && minNormal && data < minNormal)) {
       toast.error(
         minData
-          ? `A retirada precisa ser a partir de ${formatarDataIso(minData)}.`
+          ? `A retirada precisa ser a partir de ${formatarDataIso(minNormal ?? minData)}.`
           : "Não há data de retirada disponível.",
       );
       return;

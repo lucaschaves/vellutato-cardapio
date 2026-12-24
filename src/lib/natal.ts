@@ -235,3 +235,23 @@ export function horasRetiradaNatal(
   const limite = regras.limites_dia?.[data];
   return limite ? horas.filter((h) => h <= limite) : horas;
 }
+
+export type ProntaEntrega = { datas?: string[]; antecedencia_horas?: number; categorias?: string[] };
+
+/** Datas de pronta entrega que valem para o carrinho: só quando todos os itens são de categorias liberadas. */
+export function datasProntaEntrega(
+  agora: Date,
+  regras: ProntaEntrega | null | undefined,
+  categoriasDosItens: (string | null | undefined)[],
+): string[] {
+  const liberadas = regras?.categorias ?? [];
+  if (!categoriasDosItens.length || !categoriasDosItens.every((c) => c && liberadas.includes(c))) return [];
+  const hoje = hojeLoja(agora);
+  return (regras?.datas ?? []).filter((d) => d >= hoje).sort();
+}
+
+/** Na pronta entrega só valem os horários com a antecedência mínima. */
+export function horasProntaEntrega(agora: Date, data: string, horas: string[], antecedenciaHoras = 2): string[] {
+  const minimo = agora.getTime() + antecedenciaHoras * 3_600_000;
+  return horas.filter((h) => Date.parse(`${data}T${h}:00-03:00`) >= minimo);
+}
