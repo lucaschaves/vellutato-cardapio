@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { horasRetiradaNatal, primeiraRetiradaNatal } from "./natal";
+import { datasProntaEntrega, horasProntaEntrega, horasRetiradaNatal, primeiraRetiradaNatal } from "./natal";
 
 // segunda fechada, como na loja
 const horarios = [0, 1, 2, 3, 4, 5, 6].map((d) => ({ dia_semana: d, aberto: d !== 1, abre: "14:00", fecha: "21:00" }));
@@ -25,5 +25,20 @@ describe("retirada de Natal", () => {
     const horas = horasRetiradaNatal("2026-12-31", [], regras, "2026-12-31");
     expect(horas[0]).toBe("10:00");
     expect(horas.at(-1)).toBe("14:00");
+  });
+});
+
+describe("pronta entrega", () => {
+  const regrasPronta = { datas: ["2026-12-24"], antecedencia_horas: 2, categorias: ["tone", "panela"] };
+  const agora = new Date("2026-12-23T21:00:00-03:00");
+  it("vale só quando todos os itens são liberados e a data não passou", () => {
+    expect(datasProntaEntrega(agora, regrasPronta, ["tone", "panela"])).toEqual(["2026-12-24"]);
+    expect(datasProntaEntrega(agora, regrasPronta, ["tone", "cookies"])).toEqual([]);
+    expect(datasProntaEntrega(agora, regrasPronta, [])).toEqual([]);
+    expect(datasProntaEntrega(new Date("2026-12-25T10:00:00-03:00"), regrasPronta, ["tone"])).toEqual([]);
+  });
+  it("exige 2 horas de antecedência", () => {
+    const horas = ["14:30", "15:45", "16:00", "17:00"];
+    expect(horasProntaEntrega(new Date("2026-12-24T13:50:00-03:00"), "2026-12-24", horas)).toEqual(["16:00", "17:00"]);
   });
 });

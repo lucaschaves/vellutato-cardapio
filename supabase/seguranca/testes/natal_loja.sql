@@ -7,6 +7,7 @@ delete from public.loja_horarios;
 insert into public.loja_horarios (dia_semana, aberto, abre, fecha)
   select d, d <> extract(dow from (now() at time zone 'America/Sao_Paulo')::date + 5)::int, '09:00', '20:00' from generate_series(0, 6) d;
 
+delete from public.loja_datas_fechadas;
 -- datas do teste: hoje, prazo mínimo (2 dias abertos depois de hoje = hoje + 2), dia fechado e limite de retirada
 create temp table d on commit drop as
   select (now() at time zone 'America/Sao_Paulo')::date as hoje,
@@ -16,7 +17,7 @@ create temp table d on commit drop as
 grant select on d to anon, authenticated;
 select pg_temp.confere((select minimo = hoje + 2 from d), 'prazo mínimo = hoje + 2 (dias seguintes abertos)');
 
-update public.natal_config set ativo = true, encerra_em = now() + interval '1 day', dias_uteis_prazo = 2,
+update public.natal_config set ativo = true, corte_hora = null, hora_minima = null, encerra_em = now() + interval '1 day', dias_uteis_prazo = 2,
   retirada_ate = ((select ultimo from d) + time '17:00') at time zone 'America/Sao_Paulo';
 
 -- cardápio

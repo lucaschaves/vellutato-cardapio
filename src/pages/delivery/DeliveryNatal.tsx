@@ -14,6 +14,7 @@ import {
   type HorarioLoja,
   type ProdutoNatal,
 } from "../../lib/natal";
+import { hojeLoja } from "../../lib/eventos";
 import { buscarDatasFechadas } from "../../lib/datasFechadas";
 import { supabase } from "../../lib/supabase";
 import { urlDelivery } from "../../lib/urlDelivery";
@@ -29,6 +30,7 @@ type ConfigNatal = {
   retirada_ate: string | null;
   dias_uteis_prazo: number;
   corte_hora?: string | null;
+  pronta_entrega?: { datas?: string[]; antecedencia_horas?: number; categorias?: string[] } | null;
 };
 
 const FUSO = "America/Sao_Paulo";
@@ -162,6 +164,12 @@ export function DeliveryNatal() {
       : agrupados;
   }, [produtos, categorias]);
 
+  // pronta entrega: aviso enquanto houver data que ainda não passou
+  const datasProntas = (config?.pronta_entrega?.datas ?? []).filter((d) => d >= hojeLoja(new Date()));
+  const nomesProntos = categorias
+    .filter((c) => config?.pronta_entrega?.categorias?.includes(c.id))
+    .map((c) => c.nome);
+
   const qtdTotal = itens.reduce((s, i) => s + i.quantidade, 0);
 
   return (
@@ -206,6 +214,12 @@ export function DeliveryNatal() {
               <p className="text-amber-700">
                 Não foi possível carregar os horários da loja; a data mínima de
                 retirada não pôde ser calculada.
+              </p>
+            )}
+            {datasProntas.length > 0 && nomesProntos.length > 0 && (
+              <p className="font-bold text-red-800">
+                Pronta entrega em {datasProntas.map((d) => d.split("-").reverse().slice(0, 2).join("/")).join(", ")}:{" "}
+                {nomesProntos.join(" e ")} com retirada a partir de {config.pronta_entrega?.antecedencia_horas ?? 2}h depois do pedido.
               </p>
             )}
             {config.retirada_ate && (
