@@ -566,12 +566,12 @@ export function GerenciamentoCatalogo() {
         imagem_url: imagemUrl,
         ...fotosExtrasParaPayload(fotosExtrasOriginais, extrasFinais),
         video_url: videoUrl,
-        controlar_estoque: produtoEvento
+        controlar_estoque: produtoEvento && !produtoNatal
           ? false
-          : controlarEstoque || (tipo === "simples" && encomendaProgramada),
-        quantidade_estoque: produtoEvento
+          : controlarEstoque || (!produtoNatal && tipo === "simples" && encomendaProgramada),
+        quantidade_estoque: produtoEvento && !produtoNatal
           ? 0
-          : controlarEstoque && !encomendaProgramada
+          : controlarEstoque && (produtoNatal || !encomendaProgramada)
             ? parseInt(quantidadeEstoque, 10)
             : 0,
         ativo,
@@ -1095,7 +1095,7 @@ export function GerenciamentoCatalogo() {
               </label>
             </div>
 
-            {!evento.canal && (
+            {(!evento.canal || evento.colecao === "natal") && (
             <>
             <div className="flex items-center justify-between">
               <span className="font-medium dark:text-gray-300">
@@ -1112,7 +1112,7 @@ export function GerenciamentoCatalogo() {
               </label>
             </div>
 
-            {controlarEstoque && !encomendaProgramada && (
+            {controlarEstoque && (evento.canal || !encomendaProgramada) && (
               <motion.div
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: "auto" }}
